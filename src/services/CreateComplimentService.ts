@@ -104,7 +104,7 @@ class CreateComplimentService {
       }
       /* O created_at vem do mesmo relógio da conferência. Vai como Date: o TypeORM grava em UTC.
          Um texto seria lido no fuso da máquina e gravado 3 h adiante em Brasília */
-      const novo = repositorio.create({ tag_id, user_receiver, user_sender, message, created_at: formatoSqlite(instante) as unknown as Date });
+      const novo = repositorio.create({ tag_id, user_receiver, user_sender, message, created_at: instante });
       return repositorio.save(novo);
     }));
 
