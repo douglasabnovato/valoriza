@@ -196,6 +196,9 @@ paths:
         "422":
           description: Não é possível elogiar a si mesmo
           content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
+        "429":
+          description: O mesmo remetente já elogiou este destinatário com esta tag hoje (dia de Brasília)
+          content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
   /users/compliments/send:
     get:
       summary: Elogios enviados pelo usuário logado, mais recentes primeiro
