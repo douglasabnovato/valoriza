@@ -15,6 +15,7 @@ import { createDatabaseConnection } from "../src/database";
 import { createApp } from "../src/app";
 import { seedAdmin } from "../src/database/seedAdmin";
 import { resumirPorTag } from "../src/services/SummaryUserComplimentsService";
+import { CreateComplimentService, janelaDoDia } from "../src/services/CreateComplimentService";
 
 let connection: DataSource;
 const app = createApp();
@@ -26,6 +27,11 @@ async function signUp(name: string, email: string, extra: object = {}) {
   const login = await request(app).post("/login").send({ email, password: "senha-forte" });
   assert.equal(login.status, 200);
   return { id: created.body.id as string, token: login.body.token as string };
+}
+
+/* Leva todos os elogios já gravados para 1 dia antes: o próximo elogio igual cai em outro dia (#14) */
+async function envelhecerElogios() {
+  await connection.query(`UPDATE compliments SET created_at = datetime(created_at, '-1 day')`);
 }
 
 before(async () => {
@@ -131,6 +137,7 @@ test("resumo dos elogios recebidos por valor, do maior para o menor", async () =
   for (const tag of [cuidado, foco, foco]) {
     const r = await request(app).post("/compliments").set(auth).send({ tag_id: tag.body.id, user_receiver: receiver.id, message: "Valeu!" });
     assert.equal(r.status, 201);
+    await envelhecerElogios();
   }
   const resumo = await request(app).get("/users/compliments/summary").set("Authorization", `Bearer ${receiver.token}`);
   assert.equal(resumo.status, 200);
@@ -173,6 +180,7 @@ test("listagens paginam com page e limit e recusam valores fora da faixa", async
   for (const n of [1, 2, 3]) {
     const r = await request(app).post("/compliments").set(auth).send({ tag_id: tag.body.id, user_receiver: receiver.id, message: `Elogio ${n}` });
     assert.equal(r.status, 201);
+    await envelhecerElogios();
   }
   const p2 = await request(app).get("/users/compliments/send?page=2&limit=2").set(auth);
   assert.equal(p2.status, 200);
@@ -188,5 +196,48 @@ test("listagens paginam com page e limit e recusam valores fora da faixa", async
     assert.equal(bad.status, 400, q);
     assert.match(bad.body.error, /page|limit/);
   }
+});
+test("o mesmo elogio (remetente, destinatário e tag) só 1 vez por dia: 429; outra tag e o dia seguinte passam (#14)", async () => {
+  const admin = await signUp("Ana", "ana@limite.test");
+  await connection.query(`UPDATE users SET admin = 1 WHERE id = ?`, [admin.id]);
+  const auth = { Authorization: `Bearer ${admin.token}` };
+  const garra = await request(app).post("/tags").set(auth).send({ name: "Garra" });
+  const calma = await request(app).post("/tags").set(auth).send({ name: "Calma" });
+  const receiver = await signUp("Bento", "bento@limite.test");
+  const elogiar = (tag_id: string) => request(app).post("/compliments").set(auth).send({ tag_id, user_receiver: receiver.id, message: "Mandou bem!" });
+
+  assert.equal((await elogiar(garra.body.id)).status, 201);
+  const repetido = await elogiar(garra.body.id);
+  assert.equal(repetido.status, 429);
+  assert.equal(repetido.body.error, "Você já elogiou Bento com a tag Garra hoje. Escolha outra tag ou tente amanhã.");
+  assert.equal((await elogiar(calma.body.id)).status, 201, "outra tag no mesmo dia passa");
+
+  /* O 1º elogio vai para o último segundo de ontem (Brasília): o mesmo elogio de hoje passa */
+  const { inicio } = janelaDoDia(new Date());
+  await connection.query(`UPDATE compliments SET created_at = datetime(?, '-1 second') WHERE tag_id = ?`, [inicio, garra.body.id]);
+  assert.equal((await elogiar(garra.body.id)).status, 201, "o dia seguinte passa");
+  const resumo = await request(app).get("/users/compliments/summary").set("Authorization", `Bearer ${receiver.token}`);
+  assert.equal(resumo.body.total, 3, "o 429 não gravou nada");
+});
+
+test("com o relógio controlado: a virada é a meia-noite de Brasília (#14)", async () => {
+  const admin = await signUp("Caio", "caio@relogio.test");
+  await connection.query(`UPDATE users SET admin = 1 WHERE id = ?`, [admin.id]);
+  const tag = await request(app).post("/tags").set({ Authorization: `Bearer ${admin.token}` }).send({ name: "Relógio" });
+  const receiver = await signUp("Duda", "duda@relogio.test");
+  const elogio = { tag_id: tag.body.id, user_sender: admin.id, user_receiver: receiver.id, message: "Valeu!" };
+  const em = (iso: string) => new CreateComplimentService(() => new Date(iso)).execute(elogio);
+
+  await em("2026-12-06T02:59:59Z"); /* 05/12, 23h59min59s em Brasília */
+  await em("2026-12-06T03:00:00Z"); /* 06/12, 0h em Brasília: outro dia, passa */
+  await assert.rejects(em("2026-12-07T02:59:59Z"), { status: 429 }); /* 06/12, 23h59min59s: o mesmo dia */
+  await em("2026-12-07T03:00:00Z"); /* 07/12, 0h: passa */
+  await assert.rejects(em("2026-12-07T14:00:00Z"), { status: 429 });
+});
+
+test("janelaDoDia: do 0h ao 0h de Brasília, em UTC no formato do SQLite (#14)", () => {
+  assert.deepEqual(janelaDoDia(new Date("2026-12-06T02:59:59Z")), { inicio: "2026-12-05 03:00:00", fim: "2026-12-06 03:00:00" });
+  assert.deepEqual(janelaDoDia(new Date("2026-12-06T03:00:00Z")), { inicio: "2026-12-06 03:00:00", fim: "2026-12-07 03:00:00" });
+  assert.deepEqual(janelaDoDia(new Date("2026-12-31T23:30:00Z")), { inicio: "2026-12-31 03:00:00", fim: "2027-01-01 03:00:00" });
 });
 /* fim de api.test.ts */
