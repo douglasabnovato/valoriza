@@ -4,6 +4,9 @@
  */
 process.env.JWT_SECRET = "segredo-de-teste-com-mais-de-32-caracteres";
 process.env.BCRYPT_COST = "4";
+/* Os testes rodam no fuso de Brasília em qualquer máquina, também no CI (UTC): assim, um created_at
+   gravado como texto no fuso local (o erro da 1ª versão do #14) aparece aqui (#36, R19) */
+process.env.TZ = "America/Sao_Paulo";
 
 import "reflect-metadata";
 import { test, before, after } from "node:test";
@@ -239,5 +242,20 @@ test("janelaDoDia: do 0h ao 0h de Brasília, em UTC no formato do SQLite (#14)",
   assert.deepEqual(janelaDoDia(new Date("2026-12-06T02:59:59Z")), { inicio: "2026-12-05 03:00:00", fim: "2026-12-06 03:00:00" });
   assert.deepEqual(janelaDoDia(new Date("2026-12-06T03:00:00Z")), { inicio: "2026-12-06 03:00:00", fim: "2026-12-07 03:00:00" });
   assert.deepEqual(janelaDoDia(new Date("2026-12-31T23:30:00Z")), { inicio: "2026-12-31 03:00:00", fim: "2027-01-01 03:00:00" });
+  /* Com horário de verão (janeiro de 2019, -2 h), o dia vai das 02:00 às 02:00 em UTC */
+  assert.deepEqual(janelaDoDia(new Date("2019-01-15T12:00:00Z")), { inicio: "2019-01-15 02:00:00", fim: "2019-01-16 02:00:00" });
+});
+
+test("3 elogios iguais ao mesmo tempo gravam 1; os outros 2 respondem 429 (#14, R19)", async () => {
+  const admin = await signUp("Eli", "eli@corrida.test");
+  await connection.query(`UPDATE users SET admin = 1 WHERE id = ?`, [admin.id]);
+  const tag = await request(app).post("/tags").set({ Authorization: `Bearer ${admin.token}` }).send({ name: "Corrida" });
+  const receiver = await signUp("Fábio", "fabio@corrida.test");
+  const elogio = { tag_id: tag.body.id, user_sender: admin.id, user_receiver: receiver.id, message: "Valeu!" };
+  const resultados = await Promise.allSettled([1, 2, 3].map(() => new CreateComplimentService().execute(elogio)));
+  assert.deepEqual(resultados.map((r) => r.status).sort(), ["fulfilled", "rejected", "rejected"]);
+  for (const r of resultados) if (r.status === "rejected") assert.equal((r.reason as { status: number }).status, 429);
+  const [{ total }] = await connection.query(`SELECT count(*) AS total FROM compliments WHERE tag_id = ?`, [tag.body.id]);
+  assert.equal(total, 1);
 });
 /* fim de api.test.ts */
