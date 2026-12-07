@@ -1,9 +1,9 @@
 /*
- * app.ts · monta o Express: segurança (helmet, CORS), JSON limitado, rotas e tratamento de erros.
+ * app.ts · monta o Express 5: segurança (helmet, CORS), JSON limitado, rotas e tratamento de erros.
+ * O Express 5 leva ao tratador de erros a rejeição de um controller async (sem o express-async-errors).
  */
 import "reflect-metadata";
 import express, { Request, Response, NextFunction } from "express";
-import "express-async-errors";
 import cors from "cors";
 import helmet from "helmet";
 import { router } from "./routes";

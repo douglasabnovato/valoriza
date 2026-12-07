@@ -20,9 +20,9 @@ Critérios do MVP (N1): 8 de 10 aplicáveis atendidos em 16/11/2026, Finalizado:
 **O que queremos fazer**
 
 - [#11](https://github.com/douglasabnovato/valoriza/issues/11) Decidir o que fazer com o banco de 9 usuários que segue no histórico (responsável).
-- [#14](https://github.com/douglasabnovato/valoriza/issues/14) Limitar elogios repetidos para a mesma pessoa e o mesmo valor.
+- [#14](https://github.com/douglasabnovato/valoriza/issues/14) e [#33](https://github.com/douglasabnovato/valoriza/issues/33): feitas na `developer/sprint-2026-12-10` (o mesmo elogio só 1 vez por dia, com 429, no PR #36; o Express 5 e o Node 22, neste PR). Fecham no merge na `main`.
+- [#37](https://github.com/douglasabnovato/valoriza/issues/37) Índice único por dia no banco para o limite da #14 (responsável: a migração apaga repetidos).
 - [#16](https://github.com/douglasabnovato/valoriza/issues/16) Decidir a publicação da API no Render (responsável).
-- [#33](https://github.com/douglasabnovato/valoriza/issues/33) Migrar para o Express 5 e exigir o Node 22.
 - [#22](https://github.com/douglasabnovato/valoriza/issues/22) Alertas do Dependabot: ligados em 16/11/2026, com 0 abertos; a evidência está na issue, e fechá-la é do responsável.
 
 **Onde está a documentação**
@@ -61,7 +61,7 @@ Esta API permite cadastrar colaboradores, autenticar com JWT, manter um catálog
 
 ### ▶️ Como executar
 
-Pré-requisito: Node.js 20 ou superior.
+Pré-requisito: Node.js 22 ou superior.
 
 ```bash
 npm install

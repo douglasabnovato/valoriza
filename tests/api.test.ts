@@ -194,6 +194,10 @@ test("listagens paginam com page e limit e recusam valores fora da faixa", async
   assert.equal(ids.size, 3, "as páginas 1 e 2 não se repetem e cobrem os 3 elogios");
   const alem = await request(app).get("/users/compliments/send?page=9&limit=2").set(auth);
   assert.deepEqual({ status: alem.status, n: alem.body.items.length, total: alem.body.total }, { status: 200, n: 0, total: 3 });
+  /* Express 5: a query é "simple" (sem objetos aninhados). "page[a]=1" vira um parâmetro desconhecido,
+     ignorado, e a listagem usa a página 1. Com o Express 4 ("extended"), virava page = { a: "1" } e dava 400 (#33, R19) */
+  const aninhado = await request(app).get("/users/compliments/send?page[a]=1&limit=2").set(auth);
+  assert.deepEqual({ status: aninhado.status, page: aninhado.body.page, n: aninhado.body.items.length }, { status: 200, page: 1, n: 2 });
   for (const q of ["limit=0", "limit=101", "page=-1", "page=abc"]) {
     const bad = await request(app).get(`/users/compliments/send?${q}`).set(auth);
     assert.equal(bad.status, 400, q);
