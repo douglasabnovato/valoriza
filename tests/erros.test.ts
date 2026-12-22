@@ -144,6 +144,33 @@ test("corpo ausente, em text/plain, [] ou com campo do tipo errado responde 400 
   confereErro(await request(app).post("/users").send(longo), 400, "POST /users com e-mail de mais de 254 caracteres");
 });
 
+test("cada campo ausente ou do tipo errado, com os outros certos, responde 400 em português (#41)", async () => {
+  /* A API devolve só o 1º erro do corpo: com um campo errado por vez, a mensagem de cada um é conferida */
+  const { token } = await entrar("Bia", "bia@empresa.test");
+  await connection.query(`UPDATE users SET admin = 1 WHERE email = ?`, ["bia@empresa.test"]);
+  const id = "3f0c1a52-6f0e-4c55-9b0f-0d6f7a1c2b3d";
+  const corretos: Record<string, Record<string, string>> = {
+    "/users": { name: "Ana", email: "campo@empresa.test", password: "senha-forte" },
+    "/login": { email: "bia@empresa.test", password: "senha-forte" },
+    "/tags": { name: "Parceria" },
+    "/compliments": { tag_id: id, user_receiver: id, message: "Obrigado pela ajuda." },
+  };
+  for (const [caminho, correto] of Object.entries(corretos)) {
+    for (const campo of Object.keys(correto)) {
+      for (const [caso, valor] of [["ausente", undefined], ["com número", 1]] as const) {
+        const res = await request(app).post(caminho).set("Authorization", `Bearer ${token}`).send({ ...correto, [campo]: valor });
+        confereErro(res, 400, `POST ${caminho} com ${campo} ${caso}`);
+      }
+    }
+  }
+});
+
+test("outro erro 4xx do corpo, como gzip quebrado, responde a mensagem geral em português (#40)", async () => {
+  const res = await request(app).post("/users").set("Content-Type", "application/json").set("Content-Encoding", "gzip").send('{"name":"Ana"}');
+  confereErro(res, 400, "POST /users com gzip quebrado");
+  assert.match(res.body.error, /^Requisição inválida/);
+});
+
 test("erro inesperado vira 500 com mensagem genérica em português, sem detalhe interno", async (t) => {
   const { token } = await entrar("Lia", "lia@empresa.test");
   const log = t.mock.method(console, "error", () => {});
