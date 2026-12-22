@@ -120,6 +120,30 @@ test("erros comuns (rota inexistente 404 e corpo grande 413) seguem o formato e 
   assert.match(doc, /413 para corpo JSON acima de 10 kB/);
 });
 
+test("corpo com charset ou compressão que a API não aceita responde 415 em português (#40)", async () => {
+  const json = '{"name":"Ana"}';
+  const latin1 = await request(app).post("/users").set("Content-Type", "application/json; charset=latin1").send(json);
+  confereErro(latin1, 415, "POST /users com charset=latin1");
+  assert.match(latin1.body.error, /UTF-8/);
+  const compress = await request(app).post("/users").set("Content-Type", "application/json").set("Content-Encoding", "compress").send(json);
+  confereErro(compress, 415, "POST /users com Content-Encoding: compress");
+  assert.match(doc, /415 para charset ou compressão/);
+});
+
+test("corpo ausente, em text/plain, [] ou com campo do tipo errado responde 400 em português (#41)", async () => {
+  const { token } = await entrar("Eva", "eva@empresa.test");
+  await connection.query(`UPDATE users SET admin = 1 WHERE email = ?`, ["eva@empresa.test"]);
+  for (const caminho of ["/users", "/login", "/tags", "/compliments"]) {
+    const post = () => request(app).post(caminho).set("Authorization", `Bearer ${token}`);
+    confereErro(await post(), 400, `POST ${caminho} sem corpo`);
+    confereErro(await post().set("Content-Type", "text/plain").send("oi"), 400, `POST ${caminho} com text/plain`);
+    confereErro(await post().send([]), 400, `POST ${caminho} com []`);
+    confereErro(await post().send({ name: 1, email: 1, password: 1, tag_id: 1, user_receiver: 1, message: 1 }), 400, `POST ${caminho} com números`);
+  }
+  const longo = { name: "Ana", email: `${"a".repeat(250)}@empresa.test`, password: "senha-forte" };
+  confereErro(await request(app).post("/users").send(longo), 400, "POST /users com e-mail de mais de 254 caracteres");
+});
+
 test("erro inesperado vira 500 com mensagem genérica em português, sem detalhe interno", async (t) => {
   const { token } = await entrar("Lia", "lia@empresa.test");
   const log = t.mock.method(console, "error", () => {});

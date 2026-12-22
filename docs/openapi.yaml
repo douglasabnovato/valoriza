@@ -6,7 +6,8 @@ info:
     API de reconhecimento entre colegas: elogios ligados aos valores (tags) da empresa.
     Projeto de estudo (N1). Erros sempre no formato {"error": "mensagem"}, com a mensagem em português.
     Respostas comuns a todas as rotas, fora das listadas em cada operação:
-    404 para rota inexistente, 413 para corpo JSON acima de 10 kB e 500 para erro interno.
+    404 para rota inexistente, 413 para corpo JSON acima de 10 kB, 415 para charset ou compressão
+    não aceitos e 500 para erro interno.
 servers:
   - url: http://localhost:3000
     description: Local (npm run dev)
