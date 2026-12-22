@@ -4,26 +4,29 @@
 import { z, ZodSchema } from "zod";
 import { AppError } from "../errors/AppError";
 
+/* Todo campo tem mensagem também para o tipo errado ou a falta dele: sem ela, o zod responde em inglês (#41). */
+const CORPO_INVALIDO = "O corpo da requisição deve ser um objeto JSON.";
+
 export const createUserSchema = z.object({
-  name: z.string().trim().min(1, "Informe o nome.").max(120, "Nome com no máximo 120 caracteres."),
-  email: z.string().trim().toLowerCase().email("Informe um e-mail válido.").max(254),
-  password: z.string().min(8, "A senha precisa de pelo menos 8 caracteres.").max(72, "A senha pode ter no máximo 72 caracteres."),
-});
+  name: z.string("Informe o nome.").trim().min(1, "Informe o nome.").max(120, "Nome com no máximo 120 caracteres."),
+  email: z.string("Informe um e-mail válido.").trim().toLowerCase().email("Informe um e-mail válido.").max(254, "E-mail com no máximo 254 caracteres."),
+  password: z.string("Informe a senha.").min(8, "A senha precisa de pelo menos 8 caracteres.").max(72, "A senha pode ter no máximo 72 caracteres."),
+}, { error: CORPO_INVALIDO });
 
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email("Informe um e-mail válido."),
-  password: z.string().min(1, "Informe a senha."),
-});
+  email: z.string("Informe um e-mail válido.").trim().toLowerCase().email("Informe um e-mail válido."),
+  password: z.string("Informe a senha.").min(1, "Informe a senha."),
+}, { error: CORPO_INVALIDO });
 
 export const createTagSchema = z.object({
-  name: z.string().trim().min(1, "Informe o nome da tag.").max(50, "Tag com no máximo 50 caracteres."),
-});
+  name: z.string("Informe o nome da tag.").trim().min(1, "Informe o nome da tag.").max(50, "Tag com no máximo 50 caracteres."),
+}, { error: CORPO_INVALIDO });
 
 export const createComplimentSchema = z.object({
-  tag_id: z.string().uuid("tag_id inválido."),
-  user_receiver: z.string().uuid("user_receiver inválido."),
-  message: z.string().trim().min(1, "Escreva a mensagem do elogio.").max(500, "Mensagem com no máximo 500 caracteres."),
-});
+  tag_id: z.string("Informe o tag_id.").uuid("tag_id inválido."),
+  user_receiver: z.string("Informe o user_receiver.").uuid("user_receiver inválido."),
+  message: z.string("Escreva a mensagem do elogio.").trim().min(1, "Escreva a mensagem do elogio.").max(500, "Mensagem com no máximo 500 caracteres."),
+}, { error: CORPO_INVALIDO });
 
 /* Paginação das listagens (RN05): page a partir de 1; limit de 1 a 100, padrão 20. */
 export const paginationSchema = z.object({

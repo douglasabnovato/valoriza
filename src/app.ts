@@ -10,6 +10,14 @@ import { router } from "./routes";
 import { AppError } from "./errors/AppError";
 import { config } from "./config";
 
+/* Erros 4xx do body-parser: a mensagem dele vem em inglês, então a resposta usa a daqui, pelo tipo do erro. */
+const ERROS_DO_CORPO: Record<string, string> = {
+  "entity.parse.failed": "JSON inválido no corpo da requisição.",
+  "entity.too.large": "Corpo da requisição grande demais (máximo de 10 kB).",
+  "charset.unsupported": "Charset não aceito no corpo da requisição. Use UTF-8.",
+  "encoding.unsupported": "Compressão não aceita no corpo da requisição. Use gzip, deflate ou br, ou envie sem compressão.",
+};
+
 /* Cria a aplicação (a conexão com o banco é aberta antes, em server.ts ou nos testes). */
 export function createApp() {
   const app = express();
@@ -25,15 +33,13 @@ export function createApp() {
     response.status(404).json({ error: "Rota não encontrada." });
   });
 
-  app.use((err: Error & { type?: string }, request: Request, response: Response, next: NextFunction) => {
+  app.use((err: Error & { type?: string; status?: number }, request: Request, response: Response, next: NextFunction) => {
     if (err instanceof AppError) {
       return response.status(err.status).json({ error: err.message });
     }
-    if (err.type === "entity.parse.failed") {
-      return response.status(400).json({ error: "JSON inválido no corpo da requisição." });
-    }
-    if (err.type === "entity.too.large") {
-      return response.status(413).json({ error: "Corpo da requisição grande demais (máximo de 10 kB)." });
+    if (err.status && err.status >= 400 && err.status < 500) {
+      const mensagem = ERROS_DO_CORPO[err.type ?? ""] ?? "Requisição inválida. Confira o corpo e os cabeçalhos.";
+      return response.status(err.status).json({ error: mensagem });
     }
     console.error(err);
     return response.status(500).json({ error: "Erro interno. Tente novamente em instantes." });
