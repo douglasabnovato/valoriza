@@ -35,6 +35,7 @@ Interface web e notificações.
 
 ## 4. Histórico
 
+- 25/12/2026, 21h40: README mais curto, com os ciclos antigos em `HISTORICO.md`, só na branch de trabalho. Nenhum critério muda.
 - 25/12/2026: 0 alertas abertos; o nº 1 (`glob`) foi retirado pelo GitHub. O critério 9 segue Parcial só pelo banco no histórico (#11).
 - 09/12/2026: auditoria contra o código e o GitHub, sem mudar a contagem (8 de 10) nem o Finalizado. Critérios 3 e 11 com o [run 47748641587](https://github.com/douglasabnovato/valoriza/actions/runs/47748641587) (21 testes, com a #14 e a #33 na `main` desde 07/12/2026, PR #38); critério 9 com o alerta nº 1 do Dependabot (`glob` 7.2.3, desenvolvimento, médio, GHSA-c6wh-w8c3-cv3g, aberto em 07/12/2026, correção na 14.0.6), sem decisão; o 10 conferido de novo (ruleset com `required_status_checks`). README com o estado de 09/12/2026.
 - 17/11/2026: limpeza, sem reavaliar critério. As tabelas antigas e as seções "Neste ciclo" e "Revisão de 06/11/2026" viraram as linhas abaixo, para o arquivo ter uma tabela de critérios só, um resumo e um finalizado.
