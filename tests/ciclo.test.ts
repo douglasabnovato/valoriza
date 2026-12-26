@@ -1,6 +1,6 @@
 /*
  * ciclo.test.ts · tag com acento, usuário que não existe mais, remetente no elogio, limite de tentativas,
- * ordem alfabética, caracteres de controle e admin do ambiente.
+ * ordem alfabética, caracteres de controle, admin do ambiente e migration das restrições.
  */
 process.env.JWT_SECRET = "segredo-de-teste-com-mais-de-32-caracteres";
 process.env.BCRYPT_COST = "4";
@@ -9,10 +9,12 @@ import "reflect-metadata";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
-import { DataSource } from "typeorm";
+import Database from "better-sqlite3";
+import { DataSource, QueryRunner } from "typeorm";
 import { createDatabaseConnection } from "../src/database";
 import { createApp } from "../src/app";
 import { seedAdmin } from "../src/database/seedAdmin";
+import { HardenSchema1727420000000 } from "../src/database/migrations/1727420000000-HardenSchema";
 
 let connection: DataSource;
 const app = createApp();
@@ -89,5 +91,41 @@ test("conta comum com o e-mail do admin: ao promover, vale a senha do ambiente",
   assert.equal(await seedAdmin("chefe@ciclo.test", "senha-do-ambiente"), "promovido");
   assert.equal((await request(app).post("/login").send({ email: "chefe@ciclo.test", password: SENHA })).status, 401);
   assert.equal((await request(app).post("/login").send({ email: "chefe@ciclo.test", password: "senha-do-ambiente" })).body.user.admin, true);
+});
+
+test("a migration das restrições limpa os dados antigos e passa a recusar os inválidos", async () => {
+  const banco = new Database(":memory:");
+  /* As tabelas como eram antes, sem restrição nenhuma */
+  banco.exec(`
+    CREATE TABLE users (id varchar PRIMARY KEY, name varchar, email varchar, admin boolean DEFAULT 0, created_at datetime, updated_at datetime, password varchar);
+    CREATE TABLE tags (id varchar PRIMARY KEY, name varchar, created_at datetime, updated_at datetime);
+    CREATE TABLE compliments (id varchar PRIMARY KEY, user_sender varchar, user_receiver varchar, tag_id varchar, message varchar, created_at datetime);
+    INSERT INTO users VALUES ('u1', ' Ana ', ' ANA@antigo.test ', 1, '2022-01-01 10:00:00', NULL, 'resumo'), ('u2', 'Rui', 'rui@antigo.test', NULL, NULL, NULL, NULL), ('u3', '  ', 'vazio@antigo.test', 0, NULL, NULL, NULL);
+    INSERT INTO tags VALUES ('t1', ' Ética ', NULL, NULL), ('t2', '', NULL, NULL);
+    INSERT INTO compliments VALUES
+      ('ok', 'u1', 'u2', 't1', ' Obrigada ', '2022-02-02 10:00:00'), ('para-si', 'u1', 'u1', 't1', 'Eu', NULL), ('vazio', 'u1', 'u2', 't1', ' ', NULL),
+      ('sem-tag', 'u1', 'u2', 't2', 'Oi', NULL), ('sem-pessoa', 'u1', 'u3', 't1', 'Oi', NULL);`);
+  await new HardenSchema1727420000000().up({ query: async (sql: string) => banco.exec(sql) } as unknown as QueryRunner);
+  banco.pragma("foreign_keys = ON");
+
+  assert.deepEqual(banco.prepare("SELECT id, name, email, admin, password FROM users ORDER BY id").all(), [
+    { id: "u1", name: "Ana", email: "ana@antigo.test", admin: 1, password: "resumo" },
+    { id: "u2", name: "Rui", email: "rui@antigo.test", admin: 0, password: "!" },
+  ], "quem não tinha senha fica com um valor que nenhuma senha confere");
+  assert.deepEqual(banco.prepare("SELECT id, name FROM tags").all(), [{ id: "t1", name: "Ética" }]);
+  assert.deepEqual(banco.prepare("SELECT id, message, created_at FROM compliments").all(), [{ id: "ok", message: "Obrigada", created_at: "2022-02-02 10:00:00" }]);
+  assert.equal((banco.prepare("SELECT count(*) AS vazias FROM users WHERE created_at IS NULL OR updated_at IS NULL").get() as { vazias: number }).vazias, 0);
+
+  const elogio = "INSERT INTO compliments (id, user_sender, user_receiver, tag_id, message) VALUES";
+  for (const [regra, sql] of [
+    ["e-mail repetido em maiúsculas", "INSERT INTO users (id, name, email, password) VALUES ('x', 'X', 'ANA@ANTIGO.TEST', 'r')"],
+    ["elogio para si", `${elogio} ('x', 'u1', 'u1', 't1', 'Oi')`],
+    ["mensagem com mais de 500 letras", `${elogio} ('x', 'u1', 'u2', 't1', '${"a".repeat(501)}')`],
+    ["pessoa que não existe", `${elogio} ('x', 'u1', 'u9', 't1', 'Oi')`],
+    ["tag em uso não sai", "DELETE FROM tags WHERE id = 't1'"],
+  ]) assert.throws(() => banco.exec(sql), /constraint/i, regra);
+  banco.exec("DELETE FROM users WHERE id = 'u2'");
+  assert.deepEqual(banco.prepare("SELECT id FROM compliments").all(), [], "os elogios saem com a pessoa");
+  banco.close();
 });
 /* fim de ciclo.test.ts */
