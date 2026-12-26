@@ -116,7 +116,7 @@ A migration confere os dados antes de mudar qualquer tabela. Se achar um caso de
 
 | A mensagem diz | O que é | O que fazer |
 |---|---|---|
-| e-mails repetidos | o mesmo e-mail, sem contar maiúsculas e espaços nas pontas | Ver qual conta a pessoa usa. Corrigir o e-mail da outra ou apagá-la. |
+| e-mails repetidos | o mesmo e-mail, sem contar maiúsculas e espaços nas pontas | Ver qual conta a pessoa usa. Corrigir o e-mail da outra ou apagá-la. Os elogios da conta apagada continuam lá: passe-os para a conta que fica ou apague-os também. |
 | e-mails inválidos | vazio, sem `@` ou sem nada antes ou depois dele | Corrigir o e-mail: com ele assim, a pessoa não entra. |
 | contas sem nome | vazio, ou só com espaços e tabs | Preencher o nome. |
 | contas com nome acima de 120 letras | o limite do app | Encurtar o nome. |
@@ -126,7 +126,7 @@ A migration confere os dados antes de mudar qualquer tabela. Se achar um caso de
 | tags com nome acima de 50 letras | o limite do app | Encurtar o nome. |
 | elogios inválidos | sem mensagem, para si mesmo, ou com pessoa ou tag que não existe | Corrigir, ou apagar o elogio. |
 | elogios com mais de 500 letras | o limite do app | Encurtar com quem escreveu, ou apagar. |
-| data vazia ou inválida, em contas, tags ou elogios | sem data, ou fora do formato `AAAA-MM-DD HH:MM:SS` | Gravar a data certa. Se ninguém souber, escolher uma data antiga, para o elogio não aparecer como novo. |
+| data vazia ou inválida, em contas, tags ou elogios | sem data, com uma data que não existe ou que não comece com `AAAA-MM-DD` | Gravar a data certa. Se ninguém souber, escolher uma data antiga, para o elogio não aparecer como novo. |
 
 A mensagem no log mostra quantos ids achou e até 20 deles por tipo, sem e-mail, nome nem texto de elogio. Ela não junta contas sozinha, porque isso poderia dar a uma pessoa o acesso de outra.
 

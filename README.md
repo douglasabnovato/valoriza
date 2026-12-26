@@ -46,6 +46,32 @@ npm run build && npm start    # produção
 npm run admin:promote -- pessoa@empresa.com   # torna um usuário admin
 ```
 
+### 💬 Um elogio pela API
+
+O projeto não tem tela. A conversa é por HTTP: a Ana entra, escolhe um valor da empresa e elogia o Rui.
+
+```bash
+curl -X POST http://localhost:3000/compliments \
+  -H "Authorization: Bearer <token do login>" \
+  -H "Content-Type: application/json" \
+  -d '{ "tag_id": "8b1d4c37-2a9f-4e60-b3d8-5c7e9f0a1b24", "user_receiver": "e2f49b08-7c5a-4d13-95be-1a6c8d0f3b72", "message": "Obrigada por explicar o deploy com calma." }'
+```
+
+Resposta `201`:
+
+```json
+{
+  "id": "3f0c8a52-6d1e-4b7a-9c55-0d2f7e6b1a90",
+  "message": "Obrigada por explicar o deploy com calma.",
+  "created_at": "2026-12-26T13:30:00.000Z",
+  "tag": { "id": "8b1d4c37-2a9f-4e60-b3d8-5c7e9f0a1b24", "name": "Colaboração", "name_custom": "#Colaboração" },
+  "sender": { "id": "c5e7a910-4b3d-4f82-8a16-7d9b0c2e4f63", "name": "Ana Exemplo" },
+  "receiver": { "id": "e2f49b08-7c5a-4d13-95be-1a6c8d0f3b72", "name": "Rui Exemplo" }
+}
+```
+
+Pessoas e ids são inventados. A resposta traz só o id e o nome de cada pessoa, sem e-mail nem senha. Um teste confere que este exemplo tem os mesmos campos da resposta da API.
+
 ### 📡 Contrato da API
 
 Erros sempre no formato `{ "error": "mensagem" }`. Rotas com 🔒 exigem `Authorization: Bearer <token>`.

@@ -64,6 +64,23 @@ test("o 201 do elogio traz o nome de quem enviou", async () => {
   assert.deepEqual(nomes, ["Ana", "érica", "Rui"]);
 });
 
+/* Os campos e os tipos, sem os valores */
+function campos(valor: unknown): unknown {
+  if (valor === null || typeof valor !== "object") return typeof valor;
+  return Object.fromEntries(Object.entries(valor).map(([nome, v]) => [nome, campos(v)]));
+}
+
+test("o exemplo de elogio do README tem os campos da resposta de verdade", async () => {
+  const exemplo = /Resposta `201`:\s+```json\s([\s\S]*?)```/.exec(fs.readFileSync(path.join(__dirname, "../README.md"), "utf8"));
+  assert.ok(exemplo, "exemplo não encontrado no README");
+  const ana = await entrar("Ana Exemplo", "ana.exemplo@ciclo.test");
+  const rui = await entrar("Rui Exemplo", "rui.exemplo@ciclo.test");
+  const [tag] = (await request(app).get("/tags").set(ana.auth)).body;
+  const r = await request(app).post("/compliments").set(ana.auth).send({ tag_id: tag.id, user_receiver: rui.id, message: "Obrigada." });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.deepEqual(campos(JSON.parse(exemplo[1])), campos(r.body));
+});
+
 test("token de usuário que não existe mais responde 401 em toda rota protegida", async () => {
   const saiu = await entrar("Saiu", "saiu@ciclo.test");
   await connection.query("DELETE FROM users WHERE id = ?", [saiu.id]);
