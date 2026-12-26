@@ -24,6 +24,7 @@ components:
         error: { type: string, example: "Faça login para continuar." }
     UsuarioPublico:
       type: object
+      required: [id, name]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -42,6 +43,7 @@ components:
         name_custom: { type: string, example: "#Parceria" }
     Elogio:
       type: object
+      required: [id, message, created_at, tag, sender, receiver]
       properties:
         id: { type: string, format: uuid }
         message: { type: string }
@@ -66,6 +68,9 @@ components:
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
   responses:
+    MuitasTentativas:
+      description: Muitas tentativas do mesmo endereço; o cabeçalho Retry-After diz quantos segundos esperar
+      content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
     Invalido:
       description: Dados inválidos (validação com zod)
       content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
@@ -102,6 +107,7 @@ paths:
         "409":
           description: Já existe um usuário com este e-mail
           content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
+        "429": { $ref: "#/components/responses/MuitasTentativas" }
     get:
       summary: Lista os usuários (só id e nome)
       security: [{ bearer: [] }]
@@ -137,6 +143,7 @@ paths:
         "401":
           description: E-mail ou senha incorretos
           content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
+        "429": { $ref: "#/components/responses/MuitasTentativas" }
   /tags:
     post:
       summary: Cria uma tag (só admin)

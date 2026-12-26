@@ -67,7 +67,7 @@ Pré-requisito: Node.js 22 ou superior.
 npm install
 cp .env.example .env          # preencha JWT_SECRET com 32+ caracteres aleatórios
 npm run dev                   # http://localhost:3000 (migrations rodam sozinhas)
-npm test                      # 21 testes (API, contrato OpenAPI e erros) com SQLite em memória
+npm test                      # API, contrato OpenAPI e erros, com SQLite em memória
 npm run build && npm start    # produção
 npm run admin:promote -- pessoa@empresa.com   # torna um usuário admin
 ```
@@ -81,12 +81,12 @@ Descrição completa em OpenAPI 3: [docs/openapi.yaml](./docs/openapi.yaml). Abr
 | Método | Rota | Corpo | Resposta |
 |---|---|---|---|
 | GET | `/health` | — | `200 {status}` |
-| POST | `/users` | `name`, `email`, `password` (8–72) | `201 {id, name, email, admin}` — `409` se o e-mail existir |
-| POST | `/login` | `email`, `password` | `200 {token, user}` — `401` se errar |
+| POST | `/users` | `name`, `email`, `password` (8–72) | `201 {id, name, email, admin}` — `409` se o e-mail existir, `429` com muitas contas da mesma rede |
+| POST | `/login` | `email`, `password` | `200 {token, user}` — `401` se errar, `429` depois de 10 senhas erradas em 15 min |
 | GET 🔒 | `/users` | — | `200 [{id, name}]` |
 | POST 🔒 admin | `/tags` | `name` | `201 {id, name, name_custom}` — `403` sem admin, `409` duplicada |
 | GET 🔒 | `/tags` | — | `200 [{id, name, name_custom}]` |
-| POST 🔒 | `/compliments` | `tag_id`, `user_receiver`, `message` (1–500) | `201` elogio — `422` para si mesmo, `404` destinatário/tag |
+| POST 🔒 | `/compliments` | `tag_id`, `user_receiver`, `message` (1–500) | `201` elogio — `422` para si mesmo, `404` destinatário/tag, `429` se já enviou o mesmo hoje |
 | GET 🔒 | `/users/compliments/send?page=1&limit=20` | — | `200 {items, page, limit, total}` elogios enviados, mais recentes primeiro (no mesmo segundo, pelo id) — `400` se `page` < 1 ou `limit` fora de 1–100 |
 | GET 🔒 | `/users/compliments/receive?page=1&limit=20` | — | `200 {items, page, limit, total}` elogios recebidos, mais recentes primeiro (no mesmo segundo, pelo id) — `400` se `page` < 1 ou `limit` fora de 1–100 |
 | GET 🔒 | `/users/compliments/summary` | — | `200 {total, tags: [{tag_id, tag, total}]}` — elogios recebidos por valor, do maior para o menor |

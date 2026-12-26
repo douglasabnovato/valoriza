@@ -1,19 +1,30 @@
 /*
  * CreateTagService · cadastra tag com nome único (RN03).
  */
+import { criarFila } from "../lib/fila";
 import { TagsRepositories } from "../repositories/TagsRepositories";
 import { AppError } from "../errors/AppError";
 import { publicTag } from "../mappers/toPublic";
 
+/* Mesma chave para "Inovação" e "INOVAÇÃO": o lower() e o NOCASE do SQLite só tratam letras sem acento. */
+export function chaveDaTag(name: string) {
+  return name.trim().normalize("NFC").toLocaleLowerCase("pt-BR");
+}
+
+/* Conferir e gravar, uma tag por vez: dois cadastros iguais ao mesmo tempo não passam juntos. */
+const naFila = criarFila();
+
 class CreateTagService {
-  /* Cria a tag; o índice único (NOCASE) cobre a corrida entre dois cadastros. */
-  async execute(name: string) {
+  execute(name: string) {
+    return naFila(() => this.criar(name));
+  }
+
+  /* Cria a tag; o índice único do banco segue como segunda barreira. */
+  private async criar(name: string) {
     const tagsRepositories = TagsRepositories();
 
-    const existing = await tagsRepositories
-      .createQueryBuilder("tag")
-      .where("lower(tag.name) = lower(:name)", { name })
-      .getOne();
+    const chave = chaveDaTag(name);
+    const existing = (await tagsRepositories.find()).some((tag) => chaveDaTag(tag.name) === chave);
     if (existing) {
       throw new AppError("Esta tag já existe.", 409);
     }

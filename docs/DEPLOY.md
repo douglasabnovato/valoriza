@@ -59,7 +59,7 @@ Escolha **uma** das opções:
 
 1. Entrar na pasta do clone (`cd valoriza`)
 2. `npm ci`
-3. `npm run typecheck && npm test && npm run build` (esperado em 18/11/2026: 17 testes passando)
+3. `npm run typecheck && npm test && npm run build` (esperado: todos passando)
 
 ### Etapa 2 · Subir para o GitHub
 

@@ -22,6 +22,8 @@ const ERROS_DO_CORPO: Record<string, string> = {
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
+  /* No Render há um intermediário na frente: sem isto, todos teriam o mesmo endereço no limite de tentativas */
+  app.set("trust proxy", 1);
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigin }));
   app.use(express.json({ limit: "10kb" }));
