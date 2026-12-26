@@ -116,19 +116,18 @@ const endurecer = (banco: Database.Database) =>
 
 test("a migration das restrições mantém os dados antigos e passa a recusar os inválidos", async () => {
   const banco = bancoAntigo(`
-    INSERT INTO users VALUES ('u1', ' Ana ', ' ANA@antigo.test ', 1, '2022-01-01 10:00:00', NULL, 'resumo'), ('u2', 'Rui', 'rui@antigo.test', NULL, NULL, NULL, NULL);
-    INSERT INTO tags VALUES ('t1', ' Ética ', NULL, NULL);
-    INSERT INTO compliments VALUES ('ok', 'u1', 'u2', 't1', ' Obrigada ', '2022-02-02 10:00:00');`);
+    INSERT INTO users VALUES ('u1', '\t Ana ', ' ANA@antigo.test ', 1, '2022-01-01 10:00:00', '2022-01-02 10:00:00', 'resumo'), ('u2', 'Rui', 'rui@antigo.test', NULL, '2022-01-03', '2022-01-03T10:00:00.000Z', 'outro');
+    INSERT INTO tags VALUES ('t1', ' Ética\t', '2022-01-01 10:00:00', '2022-01-01 10:00:00');
+    INSERT INTO compliments VALUES ('ok', 'u1', 'u2', 't1', '\n Obrigada ', '2022-02-02 10:00:00');`);
   await endurecer(banco);
   banco.pragma("foreign_keys = ON");
 
-  assert.deepEqual(banco.prepare("SELECT id, name, email, admin, password FROM users ORDER BY id").all(), [
-    { id: "u1", name: "Ana", email: "ana@antigo.test", admin: 1, password: "resumo" },
-    { id: "u2", name: "Rui", email: "rui@antigo.test", admin: 0, password: "!" },
-  ], "quem não tinha senha fica com um valor que nenhuma senha confere");
+  assert.deepEqual(banco.prepare("SELECT * FROM users ORDER BY id").all(), [
+    { id: "u1", name: "Ana", email: "ana@antigo.test", admin: 1, password: "resumo", created_at: "2022-01-01 10:00:00", updated_at: "2022-01-02 10:00:00" },
+    { id: "u2", name: "Rui", email: "rui@antigo.test", admin: 0, password: "outro", created_at: "2022-01-03", updated_at: "2022-01-03T10:00:00.000Z" },
+  ], "só mudam as pontas dos textos, o e-mail em minúsculas e o admin vazio");
   assert.deepEqual(banco.prepare("SELECT id, name FROM tags").all(), [{ id: "t1", name: "Ética" }]);
   assert.deepEqual(banco.prepare("SELECT id, message, created_at FROM compliments").all(), [{ id: "ok", message: "Obrigada", created_at: "2022-02-02 10:00:00" }]);
-  assert.equal((banco.prepare("SELECT count(*) AS vazias FROM users WHERE created_at IS NULL OR updated_at IS NULL").get() as { vazias: number }).vazias, 0);
 
   const elogio = "INSERT INTO compliments (id, user_sender, user_receiver, tag_id, message) VALUES";
   for (const [regra, sql] of [
@@ -143,24 +142,32 @@ test("a migration das restrições mantém os dados antigos e passa a recusar os
   banco.close();
 });
 
-const conta = (id: string, name: string, email: string) => `INSERT INTO users (id, name, email) VALUES ('${id}', '${name}', '${email}');`;
-const etiqueta = (id: string, name: string) => `INSERT INTO tags (id, name) VALUES ('${id}', '${name}');`;
-const elogio = (id: string, de: string, para: string, tag: string, mensagem: string) =>
-  `INSERT INTO compliments (id, user_sender, user_receiver, tag_id, message) VALUES ('${id}', '${de}', '${para}', '${tag}', ${mensagem});`;
+const DIA = "'2022-01-01 10:00:00'";
+const conta = (id: string, name: string, email: string, senha = "'resumo'", criada = DIA, mudada = DIA) =>
+  `INSERT INTO users (id, name, email, password, created_at, updated_at) VALUES ('${id}', '${name}', '${email}', ${senha}, ${criada}, ${mudada});`;
+const etiqueta = (id: string, name: string, criada = DIA, mudada = DIA) => `INSERT INTO tags (id, name, created_at, updated_at) VALUES ('${id}', '${name}', ${criada}, ${mudada});`;
+const elogio = (id: string, de: string, para: string, tag: string, mensagem: string, criado = DIA) =>
+  `INSERT INTO compliments (id, user_sender, user_receiver, tag_id, message, created_at) VALUES ('${id}', '${de}', '${para}', '${tag}', ${mensagem}, ${criado});`;
 const base = conta("u1", "Ana", "ana@antigo.test") + conta("u2", "Bia", "bia@antigo.test") + etiqueta("t1", "Foco") + elogio("ok", "u1", "u2", "t1", "'Segredo'");
 const varias = (quantas: number) => Array.from({ length: quantas }, (_, i) => etiqueta(`t${10 + i}`, " ")).join("");
 
 for (const [caso, dados, esperado] of [
-  ["e-mails iguais fora maiúsculas e espaços", conta("u1", "Ana", "Ana@antigo.test") + conta("u2", "Bia", " ana@antigo.test "), "e-mails repetidos: 1 (ids: u1 = u2)"],
-  ["e-mails iguais fora a maiúscula com acento", conta("u1", "José", "JOSÉ@antigo.test") + conta("u2", "Zé", "josé@antigo.test"), "e-mails repetidos: 1 (ids: u1 = u2)"],
-  ["tags iguais fora maiúsculas e espaços", etiqueta("t1", "Foco") + etiqueta("t2", " foco "), "tags repetidas: 1 (ids: t1 = t2)"],
-  ["tags iguais fora a maiúscula com acento", etiqueta("t1", "Ética") + etiqueta("t2", "ética"), "tags repetidas: 1 (ids: t1 = t2)"],
-  ["tags iguais nos 50 primeiros caracteres", etiqueta("t1", "a".repeat(50) + "1") + etiqueta("t2", "a".repeat(50) + "2"), "tags repetidas: 1 (ids: t1 = t2)"],
+  ["e-mails iguais fora maiúsculas e espaços", conta("u1", "Ana", "Ana@antigo.test") + conta("u2", "Bia", " ana@antigo.test "), "e-mails repetidos: 2 (ids: u1 = u2)"],
+  ["e-mails iguais fora a maiúscula com acento", conta("u1", "José", "JOSÉ@antigo.test") + conta("u2", "Zé", "josé@antigo.test"), "e-mails repetidos: 2 (ids: u1 = u2)"],
+  ["tags iguais fora maiúsculas e espaços", etiqueta("t1", "Foco") + etiqueta("t2", " foco "), "tags repetidas: 2 (ids: t1 = t2)"],
+  ["tags iguais fora a maiúscula com acento", etiqueta("t1", "Ética") + etiqueta("t2", "ética"), "tags repetidas: 2 (ids: t1 = t2)"],
   ["conta sem nome", conta("u1", "Ana", "ana@antigo.test") + conta("u2", "  ", "vazio@antigo.test"), "contas sem nome: 1 (ids: u2)"],
   ["conta com nome só de tab", conta("u1", "\t", "ana@antigo.test"), "contas sem nome: 1 (ids: u1)"],
   ["tag sem nome", etiqueta("t1", "") + etiqueta("t2", "\t"), "tags sem nome: 2 (ids: t1; t2)"],
+  ["nome de conta com 121 letras", conta("u1", "s".repeat(121), "ana@antigo.test"), "contas com nome acima de 120 letras: 1 (ids: u1)"],
+  ["tag com 51 letras", etiqueta("t1", "s".repeat(51)), "tags com nome acima de 50 letras: 1 (ids: t1)"],
+  ["conta sem senha", conta("u1", "Ana", "ana@antigo.test", "NULL") + conta("u2", "Bia", "bia@antigo.test", "''"), "contas sem senha: 2 (ids: u1; u2)"],
+  ["e-mail sem arroba ou vazio", conta("u1", "Ana", "ana") + conta("u2", "Bia", "@antigo.test") + conta("u3", "José", ""), "e-mails inválidos: 3 (ids: u1; u2; u3)"],
+  ["conta com data vazia ou inválida", conta("u1", "Ana", "ana@antigo.test", "'r'", "NULL") + conta("u2", "Bia", "bia@antigo.test", "'r'", DIA, "'ontem'") + conta("u3", "José", "jose@antigo.test", "'r'", "'now'"), "contas com data vazia ou inválida: 3 (ids: u1; u2; u3)"],
+  ["tag com data vazia ou inválida", etiqueta("t1", "Foco", "NULL") + etiqueta("t2", "Ética", DIA, "'2022-13-01'"), "tags com data vazia ou inválida: 2 (ids: t1; t2)"],
+  ["elogio com data vazia ou inválida", base + elogio("e1", "u1", "u2", "t1", "'Segredo'", "NULL") + elogio("e2", "u1", "u2", "t1", "'Segredo'", "'ontem'"), "elogios com data vazia ou inválida: 2 (ids: e1; e2)"],
   ["elogio para si mesmo", base + elogio("e1", "u1", "u1", "t1", "'Segredo'"), "elogios inválidos: 1 (ids: e1)"],
-  ["elogio sem mensagem", base + elogio("e1", "u1", "u2", "t1", "' '") + elogio("e2", "u1", "u2", "t1", "NULL"), "elogios inválidos: 2 (ids: e1; e2)"],
+  ["elogio sem mensagem", base + elogio("e1", "u1", "u2", "t1", "' '") + elogio("e2", "u1", "u2", "t1", "NULL") + elogio("e3", "u1", "u2", "t1", "'\t\u00a0'"), "elogios inválidos: 3 (ids: e1; e2; e3)"],
   ["elogio de ou para pessoa que não existe", base + elogio("e1", "u9", "u2", "t1", "'Segredo'") + elogio("e2", "u1", "u9", "t1", "'Segredo'"), "elogios inválidos: 2 (ids: e1; e2)"],
   ["elogio com tag que não existe", base + elogio("e1", "u1", "u2", "t9", "'Segredo'"), "elogios inválidos: 1 (ids: e1)"],
   ["elogio com mais de 500 letras", base + elogio("e1", "u1", "u2", "t1", `'${"s".repeat(501)}'`), "elogios com mais de 500 letras: 1 (ids: e1)"],
@@ -184,10 +191,10 @@ for (const [caso, dados, esperado] of [
   });
 }
 
-test("a migration segue com e-mails e tags parecidos, mas diferentes, e com elogio de 500 letras", async () => {
-  const banco = bancoAntigo(elogio("e1", "u1", "u2", "t1", `' ${"s".repeat(500)} '`) + conta("u1", "Ana", "ana@antigo.test") + conta("u2", "Ana", "ana2@antigo.test") + etiqueta("t1", "Ética") + etiqueta("t2", "Etica"));
+test("a migration segue com e-mails e tags parecidos, mas diferentes, e com textos no limite", async () => {
+  const banco = bancoAntigo(elogio("e1", "u1", "u2", "t1", `' ${"s".repeat(500)} '`) + conta("u1", "Ana", "ana@antigo.test") + conta("u2", "n".repeat(120) + "\t", "ana2@antigo.test") + etiqueta("t1", "Ética") + etiqueta("t2", "Etica") + etiqueta("t3", ` ${"é".repeat(50)}\t`));
   await endurecer(banco);
-  assert.equal((banco.prepare("SELECT (SELECT count(*) FROM users) + (SELECT count(*) FROM tags) + (SELECT count(*) FROM compliments WHERE length(message) = 500) AS linhas").get() as { linhas: number }).linhas, 5);
+  assert.equal((banco.prepare("SELECT (SELECT count(*) FROM users) + (SELECT count(*) FROM tags) + (SELECT count(*) FROM compliments WHERE length(message) = 500) AS linhas").get() as { linhas: number }).linhas, 6);
   banco.close();
 });
 

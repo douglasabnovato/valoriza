@@ -112,20 +112,34 @@ Se o passo 2 ou o 3 der errado, não divulgue o endereço. O número em `trust p
 
 Só acontece ao subir a API com um banco criado antes da migration `HardenSchema`. Um banco novo não passa por isto.
 
-A migration para antes de mudar qualquer tabela se achar:
+A migration confere os dados antes de mudar qualquer tabela. Se achar um caso destes, ela para, e o banco fica como estava:
 
-- **e-mails repetidos**, sem contar maiúsculas e espaços nas pontas;
-- **tags repetidas**, pela mesma regra e só nos 50 primeiros caracteres;
-- **contas ou tags sem nome**, vazio ou só com espaços e tabs;
-- **elogios inválidos**: sem mensagem, para si mesmo, ou com pessoa ou tag que não existe;
-- **elogios com mais de 500 letras**, o limite do app.
+| A mensagem diz | O que é | O que fazer |
+|---|---|---|
+| e-mails repetidos | o mesmo e-mail, sem contar maiúsculas e espaços nas pontas | Ver qual conta a pessoa usa. Corrigir o e-mail da outra ou apagá-la. |
+| e-mails inválidos | vazio, sem `@` ou sem nada antes ou depois dele | Corrigir o e-mail: com ele assim, a pessoa não entra. |
+| contas sem nome | vazio, ou só com espaços e tabs | Preencher o nome. |
+| contas com nome acima de 120 letras | o limite do app | Encurtar o nome. |
+| contas sem senha | sem senha gravada, a pessoa não entra | Gravar o resumo bcrypt de uma senha provisória e avisar a pessoa, ou apagar a conta. |
+| tags repetidas | a mesma tag, sem contar maiúsculas e espaços nas pontas | Passar os elogios para uma delas e apagar a outra. |
+| tags sem nome | vazio, ou só com espaços e tabs | Preencher o nome, ou apagar se nenhum elogio usa. |
+| tags com nome acima de 50 letras | o limite do app | Encurtar o nome. |
+| elogios inválidos | sem mensagem, para si mesmo, ou com pessoa ou tag que não existe | Corrigir, ou apagar o elogio. |
+| elogios com mais de 500 letras | o limite do app | Encurtar com quem escreveu, ou apagar. |
+| data vazia ou inválida, em contas, tags ou elogios | sem data, ou fora do formato `AAAA-MM-DD HH:MM:SS` | Gravar a data certa. Se ninguém souber, escolher uma data antiga, para o elogio não aparecer como novo. |
 
-A mensagem no log mostra o total e até 20 ids de cada tipo, sem e-mail, nome nem texto de elogio. Ela não junta contas sozinha, porque isso poderia dar a uma pessoa o acesso de outra.
+A mensagem no log mostra quantos ids achou e até 20 deles por tipo, sem e-mail, nome nem texto de elogio. Ela não junta contas sozinha, porque isso poderia dar a uma pessoa o acesso de outra.
 
 1. Guarde uma cópia do arquivo do banco.
 2. Abra a cópia só para leitura e veja as linhas dos ids citados.
-3. Decida caso a caso: corrigir o e-mail, o nome, a tag ou o elogio, ou apagar a linha.
+3. Decida caso a caso pela tabela acima e corrija no banco. Ao apagar uma conta ou uma tag, apague também os elogios ligados a ela: no banco antigo eles ficam, e a migration para neles.
 4. Suba a API de novo. Se ainda houver algum caso, ela para e mostra os que faltam.
+
+**O que a migration muda de propósito**, sem perder dado:
+
+- tira espaços, tabs e quebras de linha das pontas do nome, da tag, do e-mail e da mensagem;
+- põe o e-mail em minúsculas;
+- troca `admin` vazio por 0. Vazio já não dava acesso de admin.
 
 ### Etapa 5 · Fechar
 
