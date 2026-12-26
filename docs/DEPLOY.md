@@ -93,6 +93,21 @@ Escolha **uma** das opções:
 5. Cadastro público com `"admin": true` deve voltar `admin: false`.
 6. `curl $URL/users` sem token → `401`.
 
+### Etapa 4b · Conferir o endereço de quem acessa (duas redes)
+
+O limite de senhas erradas conta por endereço de rede. A API lê esse endereço com `trust proxy = 1` (`src/app.ts`), que só está certo se houver um intermediário entre a pessoa e a API. Só dá para conferir no ar. Faça os três passos em menos de 15 minutos, com um e-mail inventado.
+
+1. **No Wi-Fi**, erre a senha 11 vezes:
+   `for i in $(seq 11); do curl -s -o /dev/null -w "%{http_code} " -X POST $URL/login -H "Content-Type: application/json" -d '{"email":"rede@exemplo.test","password":"senha-errada-1"}'; done; echo`
+   Esperado: dez `401` e um `429`.
+2. **Ainda no Wi-Fi**, tente inventar outro endereço:
+   `curl -s -o /dev/null -w "%{http_code}\n" -X POST $URL/login -H "X-Forwarded-For: 203.0.113.9" -H "Content-Type: application/json" -d '{"email":"rede@exemplo.test","password":"senha-errada-1"}'`
+   Esperado: `429`. Se vier `401`, qualquer pessoa escolhe o próprio endereço e fura o limite.
+3. **Na internet do celular** (Wi-Fi do computador ligado ao roteador do celular), abra um Git Bash, defina `URL` de novo e repita o comando do passo 2 sem o `X-Forwarded-For`.
+   Esperado: `401`. Se vier `429`, a API vê as duas redes como uma só, e uma pessoa pode bloquear o login de todas.
+
+Se o passo 2 ou o 3 der errado, não divulgue o endereço. O número em `trust proxy` precisa ser igual ao de intermediários; mude, publique e repita os três passos.
+
 ### Etapa 5 · Fechar
 
 1. Se a URL real for diferente de `https://valoriza-api.onrender.com`, corrigir no `README.md`, commit e push (o Render publica sozinho).
