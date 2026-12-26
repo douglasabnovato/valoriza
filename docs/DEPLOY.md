@@ -126,7 +126,9 @@ A migration confere os dados antes de mudar qualquer tabela. Se achar um caso de
 | tags com nome acima de 50 letras | o limite do app | Encurtar o nome. |
 | elogios inválidos | sem mensagem, para si mesmo, ou com pessoa ou tag que não existe | Corrigir, ou apagar o elogio. |
 | elogios com mais de 500 letras | o limite do app | Encurtar com quem escreveu, ou apagar. |
-| data vazia ou inválida, em contas, tags ou elogios | sem data, com uma data que não existe ou que não comece com `AAAA-MM-DD` | Gravar a data certa. Se ninguém souber, escolher uma data antiga, para o elogio não aparecer como novo. |
+| data vazia ou inválida, em contas, tags ou elogios | sem data, sem começar com `AAAA-MM-DD`, ou com mês, dia ou hora fora da faixa, como mês 13, dia 32 ou hora 25 | Gravar a data certa. Se ninguém souber, escolher uma data antiga, para o elogio não aparecer como novo. |
+
+Um dia que falta só naquele mês, como 31/02, passa e fica como está. O app grava a data sozinho, então isso só viria de uma edição à mão, e nada se perde.
 
 A mensagem no log mostra quantos ids achou e até 20 deles por tipo, sem e-mail, nome nem texto de elogio. Ela não junta contas sozinha, porque isso poderia dar a uma pessoa o acesso de outra.
 
