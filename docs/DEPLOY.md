@@ -108,6 +108,23 @@ O limite de senhas erradas conta por endereço de rede. A API lê esse endereço
 
 Se o passo 2 ou o 3 der errado, não divulgue o endereço. O número em `trust proxy` precisa ser igual ao de intermediários; mude, publique e repita os três passos.
 
+### Banco antigo com dados repetidos
+
+Só acontece ao subir a API com um banco criado antes da migration `HardenSchema`. Um banco novo não passa por isto.
+
+A migration para antes de mudar qualquer tabela se achar:
+
+- **e-mails repetidos**, sem contar maiúsculas e espaços nas pontas;
+- **tags repetidas**, pela mesma regra e só nos 50 primeiros caracteres;
+- **contas sem nome**, que ela apagaria junto com os elogios delas.
+
+A mensagem no log mostra quantos são e os ids, sem e-mail nem nome. Ela não junta contas sozinha, porque isso poderia dar a uma pessoa o acesso de outra.
+
+1. Guarde uma cópia do arquivo do banco.
+2. Abra a cópia só para leitura e veja as linhas dos ids citados.
+3. Decida caso a caso: corrigir o e-mail, o nome ou a tag, ou apagar a linha.
+4. Suba a API de novo. Se ainda houver algum caso, ela para e mostra os que faltam.
+
 ### Etapa 5 · Fechar
 
 1. Se a URL real for diferente de `https://valoriza-api.onrender.com`, corrigir no `README.md`, commit e push (o Render publica sozinho).

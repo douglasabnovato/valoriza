@@ -97,19 +97,31 @@ test("conta comum com o e-mail do admin: ao promover, vale a senha do ambiente",
   assert.equal((await request(app).post("/login").send({ email: "chefe@ciclo.test", password: "senha-do-ambiente" })).body.user.admin, true);
 });
 
-test("a migration das restrições limpa os dados antigos e passa a recusar os inválidos", async () => {
+/* Um banco com as tabelas como eram antes, sem restrição nenhuma */
+function bancoAntigo(dados: string) {
   const banco = new Database(":memory:");
-  /* As tabelas como eram antes, sem restrição nenhuma */
   banco.exec(`
     CREATE TABLE users (id varchar PRIMARY KEY, name varchar, email varchar, admin boolean DEFAULT 0, created_at datetime, updated_at datetime, password varchar);
     CREATE TABLE tags (id varchar PRIMARY KEY, name varchar, created_at datetime, updated_at datetime);
     CREATE TABLE compliments (id varchar PRIMARY KEY, user_sender varchar, user_receiver varchar, tag_id varchar, message varchar, created_at datetime);
-    INSERT INTO users VALUES ('u1', ' Ana ', ' ANA@antigo.test ', 1, '2022-01-01 10:00:00', NULL, 'resumo'), ('u2', 'Rui', 'rui@antigo.test', NULL, NULL, NULL, NULL), ('u3', '  ', 'vazio@antigo.test', 0, NULL, NULL, NULL);
+    ${dados}`);
+  return banco;
+}
+
+/* Roda a migration como o TypeORM: consulta devolve as linhas, o resto só executa */
+const endurecer = (banco: Database.Database) =>
+  new HardenSchema1727420000000().up({
+    query: async (sql: string) => (/^\s*SELECT/i.test(sql) ? banco.prepare(sql).all() : banco.exec(sql)),
+  } as unknown as QueryRunner);
+
+test("a migration das restrições limpa os dados antigos e passa a recusar os inválidos", async () => {
+  const banco = bancoAntigo(`
+    INSERT INTO users VALUES ('u1', ' Ana ', ' ANA@antigo.test ', 1, '2022-01-01 10:00:00', NULL, 'resumo'), ('u2', 'Rui', 'rui@antigo.test', NULL, NULL, NULL, NULL);
     INSERT INTO tags VALUES ('t1', ' Ética ', NULL, NULL), ('t2', '', NULL, NULL);
     INSERT INTO compliments VALUES
       ('ok', 'u1', 'u2', 't1', ' Obrigada ', '2022-02-02 10:00:00'), ('para-si', 'u1', 'u1', 't1', 'Eu', NULL), ('vazio', 'u1', 'u2', 't1', ' ', NULL),
       ('sem-tag', 'u1', 'u2', 't2', 'Oi', NULL), ('sem-pessoa', 'u1', 'u3', 't1', 'Oi', NULL);`);
-  await new HardenSchema1727420000000().up({ query: async (sql: string) => banco.exec(sql) } as unknown as QueryRunner);
+  await endurecer(banco);
   banco.pragma("foreign_keys = ON");
 
   assert.deepEqual(banco.prepare("SELECT id, name, email, admin, password FROM users ORDER BY id").all(), [
@@ -130,6 +142,42 @@ test("a migration das restrições limpa os dados antigos e passa a recusar os i
   ]) assert.throws(() => banco.exec(sql), /constraint/i, regra);
   banco.exec("DELETE FROM users WHERE id = 'u2'");
   assert.deepEqual(banco.prepare("SELECT id FROM compliments").all(), [], "os elogios saem com a pessoa");
+  banco.close();
+});
+
+const conta = (id: string, name: string, email: string) => `INSERT INTO users (id, name, email) VALUES ('${id}', '${name}', '${email}');`;
+const etiqueta = (id: string, name: string) => `INSERT INTO tags (id, name) VALUES ('${id}', '${name}');`;
+
+for (const [caso, dados, esperado] of [
+  ["e-mails iguais fora maiúsculas e espaços", conta("u1", "Ana", "Ana@antigo.test") + conta("u2", "Bia", " ana@antigo.test "), "e-mails repetidos: 1 (ids: u1 = u2)"],
+  ["e-mails iguais fora a maiúscula com acento", conta("u1", "José", "JOSÉ@antigo.test") + conta("u2", "Zé", "josé@antigo.test"), "e-mails repetidos: 1 (ids: u1 = u2)"],
+  ["tags iguais fora maiúsculas e espaços", etiqueta("t1", "Foco") + etiqueta("t2", " foco "), "tags repetidas: 1 (ids: t1 = t2)"],
+  ["tags iguais fora a maiúscula com acento", etiqueta("t1", "Ética") + etiqueta("t2", "ética"), "tags repetidas: 1 (ids: t1 = t2)"],
+  ["tags iguais nos 50 primeiros caracteres", etiqueta("t1", "a".repeat(50) + "1") + etiqueta("t2", "a".repeat(50) + "2"), "tags repetidas: 1 (ids: t1 = t2)"],
+  ["conta sem nome", conta("u1", "Ana", "ana@antigo.test") + conta("u2", "  ", "vazio@antigo.test"), "contas sem nome: 1 (ids: u2)"],
+]) {
+  test(`a migration para antes de mudar qualquer tabela: ${caso}`, async () => {
+    const banco = bancoAntigo(dados);
+    const retrato = () => JSON.stringify([
+      banco.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all(),
+      ...["users", "tags", "compliments"].map((tabela) => banco.prepare(`SELECT * FROM ${tabela} ORDER BY id`).all()),
+    ]);
+    const antes = retrato();
+    await assert.rejects(endurecer(banco), (erro: Error) => {
+      assert.ok(erro.message.includes("nada mudou no banco"), erro.message);
+      assert.ok(erro.message.includes(esperado), erro.message);
+      assert.doesNotMatch(erro.message, /antigo\.test|Ana|Bia|José|foco|ética/i, "a mensagem não leva e-mail nem nome");
+      return true;
+    });
+    assert.equal(retrato(), antes, "as tabelas e as linhas continuam iguais");
+    banco.close();
+  });
+}
+
+test("a migration segue com e-mails e tags parecidos, mas diferentes", async () => {
+  const banco = bancoAntigo(conta("u1", "Ana", "ana@antigo.test") + conta("u2", "Ana", "ana2@antigo.test") + etiqueta("t1", "Ética") + etiqueta("t2", "Etica"));
+  await endurecer(banco);
+  assert.equal((banco.prepare("SELECT (SELECT count(*) FROM users) + (SELECT count(*) FROM tags) AS linhas").get() as { linhas: number }).linhas, 4);
   banco.close();
 });
 

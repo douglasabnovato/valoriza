@@ -3,12 +3,49 @@
  * e-mail e tag únicos (sem diferenciar maiúsculas), senha obrigatória, datas válidas,
  * CHECK de tamanho, FKs coerentes (CASCADE/RESTRICT) e índices nas FKs de compliments.
  * O SQLite não altera restrições com ALTER TABLE, então segue o roteiro "criar, copiar, trocar".
+ * Antes de criar qualquer tabela, confere os dados antigos e para se houver repetidos ou contas sem nome.
  */
 import { MigrationInterface, QueryRunner } from "typeorm";
+
+type Linha = { id: string; valor: string | null };
+
+/* As mesmas chaves do app (validation/schemas.ts e chaveDaTag), copiadas: a migration não pode mudar junto com ele. */
+const chaveDoEmail = (email: string) => email.trim().toLowerCase();
+/* A tag é cortada como no INSERT abaixo: 50 caracteres, sem os espaços das pontas. */
+const chaveDaTagCortada = (name: string) =>
+  [...name.replace(/^ +| +$/g, "")].slice(0, 50).join("").trim().normalize("NFC").toLocaleLowerCase("pt-BR");
+
+/* Ids das linhas que caem na mesma chave, um grupo por item */
+function repetidos(linhas: Linha[], chave: (valor: string) => string) {
+  const grupos = new Map<string, string[]>();
+  for (const { id, valor } of linhas) {
+    const k = chave(valor ?? "");
+    grupos.set(k, [...(grupos.get(k) ?? []), id]);
+  }
+  return [...grupos.values()].filter((ids) => ids.length > 1).map((ids) => ids.join(" = "));
+}
+
+/* Só lê. O erro vai para o log: leva contagens e ids, nunca e-mail nem nome. */
+async function conferirDadosAntigos(queryRunner: QueryRunner) {
+  const semNome = `length(trim(coalesce("name", ''))) = 0`;
+  const emails = repetidos(await queryRunner.query(`SELECT "id", "email" AS "valor" FROM "users" ORDER BY "id"`), chaveDoEmail);
+  const tags = repetidos(await queryRunner.query(`SELECT "id", "name" AS "valor" FROM "tags" WHERE NOT (${semNome}) ORDER BY "id"`), chaveDaTagCortada);
+  const contas = ((await queryRunner.query(`SELECT "id" FROM "users" WHERE ${semNome} ORDER BY "id"`)) as Linha[]).map(({ id }) => id);
+  const achados = [
+    ["e-mails repetidos", emails],
+    ["tags repetidas", tags],
+    ["contas sem nome", contas],
+  ].filter(([, ids]) => ids.length > 0).map(([nome, ids]) => `${nome}: ${ids.length} (ids: ${(ids as string[]).join("; ")})`);
+  if (achados.length > 0) {
+    throw new Error(`HardenSchema parou antes de começar, e nada mudou no banco. ${achados.join(". ")}. Corrija essas linhas e suba de novo: docs/DEPLOY.md, "Banco antigo com dados repetidos".`);
+  }
+}
 
 export class HardenSchema1727420000000 implements MigrationInterface {
   /* Aplica o schema endurecido preservando os dados válidos. */
   public async up(queryRunner: QueryRunner): Promise<void> {
+    await conferirDadosAntigos(queryRunner);
+
     await queryRunner.query(`
       CREATE TABLE "users_new" (
         "id" varchar PRIMARY KEY NOT NULL,
