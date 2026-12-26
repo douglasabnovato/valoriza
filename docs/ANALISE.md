@@ -1,5 +1,7 @@
 # Análise do projeto — Valoriza
 
+> **Registro histórico, de 27/09/2026.** Descreve o projeto naquela data; o que mudou depois não está aqui. O estado de hoje está em [MVP.md](MVP.md).
+
 > Data da análise: 27/09/2026 · Branch analisada: `main` · Grupo: **fullstack (API REST)**
 
 ## 1. Contexto de produto
