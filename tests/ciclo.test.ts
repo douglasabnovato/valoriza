@@ -1,6 +1,6 @@
 /*
  * ciclo.test.ts · tag com acento, usuário que não existe mais, remetente no elogio, limite de tentativas,
- * ordem alfabética, caracteres de controle, admin do ambiente e migration das restrições.
+ * ordem alfabética, caracteres de controle, admin do ambiente, migration das restrições e admin:promote.
  */
 process.env.JWT_SECRET = "segredo-de-teste-com-mais-de-32-caracteres";
 process.env.BCRYPT_COST = "4";
@@ -8,6 +8,10 @@ process.env.BCRYPT_COST = "4";
 import "reflect-metadata";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import request from "supertest";
 import Database from "better-sqlite3";
 import { DataSource, QueryRunner } from "typeorm";
@@ -127,5 +131,44 @@ test("a migration das restrições limpa os dados antigos e passa a recusar os i
   banco.exec("DELETE FROM users WHERE id = 'u2'");
   assert.deepEqual(banco.prepare("SELECT id FROM compliments").all(), [], "os elogios saem com a pessoa");
   banco.close();
+});
+
+/* Roda o script do npm run admin:promote num processo à parte, como na operação */
+function promover(arquivo: string, ...args: string[]) {
+  const script = path.join(__dirname, "..", "src", "scripts", "promoteAdmin.ts");
+  return spawnSync(process.execPath, ["-r", "ts-node/register", script, ...args], { cwd: path.join(__dirname, ".."), env: { ...process.env, DATABASE_FILE: arquivo }, encoding: "utf8", timeout: 60_000 });
+}
+
+test("admin:promote promove só a pessoa do e-mail; sem e-mail ou com e-mail desconhecido, sai com erro", () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "valoriza-promote-"));
+  const arquivo = path.join(pasta, "banco.sqlite");
+  try {
+    const semEmail = promover(arquivo);
+    assert.equal(semEmail.status, 1);
+    assert.match(semEmail.stderr, /Informe o e-mail/);
+    assert.equal(fs.existsSync(arquivo), false, "sem e-mail, nem abre o banco");
+
+    /* Esta chamada também cria o banco, com todas as migrations */
+    const desconhecido = promover(arquivo, "ninguem@promote.test");
+    assert.equal(desconhecido.status, 1);
+    assert.match(desconhecido.stderr, /Nenhum usuário com o e-mail ninguem@promote\.test/);
+
+    const banco = new Database(arquivo);
+    try {
+      banco.exec("INSERT INTO users (id, name, email, password) VALUES ('p1', 'Eva', 'eva@promote.test', 'resumo-1'), ('p2', 'Rui', 'rui@promote.test', 'resumo-2')");
+      const certo = promover(arquivo, " EVA@promote.test ");
+      assert.equal(certo.status, 0, certo.stderr);
+      assert.match(certo.stdout, /Eva agora é admin\./);
+      assert.deepEqual(banco.prepare("SELECT id, admin, password FROM users ORDER BY id").all(), [
+        { id: "p1", admin: 1, password: "resumo-1" },
+        { id: "p2", admin: 0, password: "resumo-2" },
+      ], "a senha não muda, nem a outra conta");
+      assert.equal(promover(arquivo, "eva@promote.test").status, 0, "repetir não dá erro");
+    } finally {
+      banco.close();
+    }
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
 });
 /* fim de ciclo.test.ts */
