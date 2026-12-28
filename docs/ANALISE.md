@@ -1,5 +1,7 @@
 # Análise do projeto — Valoriza
 
+> **Registro histórico, de 27/09/2026.** Descreve o projeto naquela data; o que mudou depois não está aqui. O estado de hoje está em [MVP.md](MVP.md).
+
 > Data da análise: 27/09/2026 · Branch analisada: `main` · Grupo: **fullstack (API REST)**
 
 ## 1. Contexto de produto
@@ -104,6 +106,7 @@ Funcionalidade: Elogios entre colegas
     Dado um token assinado com o segredo antigo do repositório
     Quando acesso GET /tags
     Então recebo 401
+```
 
 ## 5. Nota depois do ciclo de melhorias (27/09/2026)
 

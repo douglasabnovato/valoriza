@@ -2,6 +2,7 @@
  * CreateComplimentService · registra elogio (RN04): não para si, destinatário e tag existentes,
  * e no máximo 1 por dia do mesmo remetente, para o mesmo destinatário e a mesma tag (#14).
  */
+import { criarFila } from "../lib/fila";
 import { getDataSource } from "../database";
 import { Compliment } from "../entities/Compliment";
 import { UsersRepositories } from "../repositories/UsersRepositories";
@@ -58,12 +59,7 @@ function janelaDoDia(agora: Date) {
  * 2 usam a mesma conexão (e o TypeORM recusa a 2ª transação aberta ao mesmo tempo). A fila
  * garante que a conferência e a gravação de um pedido terminem antes das do próximo.
  */
-let filaDeGravacao: Promise<unknown> = Promise.resolve();
-function naFila<T>(tarefa: () => Promise<T>): Promise<T> {
-  const vez = filaDeGravacao.then(tarefa, tarefa);
-  filaDeGravacao = vez.catch(() => undefined);
-  return vez;
-}
+const naFila = criarFila();
 
 interface IComplimentRequest {
   tag_id: string;
@@ -82,10 +78,12 @@ class CreateComplimentService {
       throw new AppError("Não é possível elogiar a si mesmo.", 422);
     }
 
-    const [receiver, tag] = await Promise.all([
+    const [sender, receiver, tag] = await Promise.all([
+      UsersRepositories().findOneBy({ id: user_sender }),
       UsersRepositories().findOneBy({ id: user_receiver }),
       TagsRepositories().findOneBy({ id: tag_id }),
     ]);
+    if (!sender) throw new AppError("Usuário não encontrado. Faça login de novo.", 401);
     if (!receiver) throw new AppError("Destinatário não encontrado.", 404);
     if (!tag) throw new AppError("Tag não encontrada.", 404);
 
@@ -109,6 +107,7 @@ class CreateComplimentService {
     }));
 
     compliment.tag = tag;
+    compliment.userSender = sender;
     compliment.userReceiver = receiver;
     return publicCompliment(compliment);
   }

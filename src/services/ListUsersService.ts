@@ -7,8 +7,9 @@ import { publicUser } from "../mappers/toPublic";
 class ListUserService {
   /* Lista em ordem alfabética, sem e-mail nem senha (minimização de dados, LGPD). */
   async execute() {
-    const users = await UsersRepositories().find({ order: { name: "ASC" } });
-    return users.map(publicUser);
+    const users = await UsersRepositories().find();
+    /* A ordem do SQLite põe minúsculas e acentos depois do Z */
+    return users.sort((a, b) => a.name.localeCompare(b.name, "pt-BR") || a.id.localeCompare(b.id)).map(publicUser);
   }
 }
 

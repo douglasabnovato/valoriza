@@ -1,5 +1,5 @@
 /*
- * openapi.test.ts · confere que cada rota de src/routes.ts (e /health) está descrita em docs/openapi.yaml, e o contrário.
+ * openapi.test.ts · compara, por método e caminho, as rotas de src/routes.ts e src/app.ts com as de docs/openapi.yaml, nos dois sentidos.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,33 +9,34 @@ import { join } from "node:path";
 const raiz = join(__dirname, "..");
 /* Normaliza CRLF: num clone Windows com core.autocrlf, os arquivos vêm com \r\n */
 const ler = (...partes: string[]) => readFileSync(join(raiz, ...partes), "utf8").replace(/\r\n/g, "\n");
-const rotas = ler("src", "routes.ts");
+const codigo = ler("src", "routes.ts") + ler("src", "app.ts");
 const doc = ler("docs", "openapi.yaml");
 
-/* Pares método + caminho declarados no router, mais o /health do app.ts */
-const declaradas = [...rotas.matchAll(/router\.(get|post|put|patch|delete)\(\s*["']([^"']+)["']/g)].map((m) => [m[1], m[2]] as const);
-declaradas.push(["get", "/health"]);
+/* "GET /tags" de cada rota declarada no router ou direto no app (o /health) */
+const noCodigo = [...codigo.matchAll(/\b(?:router|app)\.(get|post|put|patch|delete)\(\s*["']([^"']+)["']/g)].map(
+  ([, metodo, caminho]) => `${metodo.toUpperCase()} ${caminho}`
+);
 
-/* Bloco de um caminho no YAML: do "  /caminho:" até o próximo caminho de mesmo nível */
-function bloco(caminho: string) {
-  const inicio = doc.indexOf(`\n  ${caminho}:\n`);
-  if (inicio < 0) return "";
-  const resto = doc.slice(inicio + 1);
-  const proximo = resto.slice(1).search(/\n  \/[^\n]*:\n/);
-  return proximo < 0 ? resto : resto.slice(0, proximo + 1);
+/* "GET /tags" de cada método descrito em paths: caminho com 2 espaços de recuo, método com 4 */
+const noContrato: string[] = [];
+let caminhoAtual = "";
+for (const linha of doc.split("\n")) {
+  const caminho = linha.match(/^  (\/[^\s:]*):\s*$/);
+  const metodo = linha.match(/^    (get|post|put|patch|delete):\s*$/);
+  if (caminho) caminhoAtual = caminho[1];
+  else if (/^ {0,2}\S/.test(linha)) caminhoAtual = "";
+  else if (metodo && caminhoAtual) noContrato.push(`${metodo[1].toUpperCase()} ${caminhoAtual}`);
 }
 
-test("toda rota do router aparece no openapi.yaml com o método certo", () => {
-  assert.ok(declaradas.length >= 10, `só ${declaradas.length} rotas lidas`);
-  for (const [metodo, caminho] of declaradas) {
-    assert.match(bloco(caminho), new RegExp(`\\n    ${metodo}:\\n`), `${metodo.toUpperCase()} ${caminho} não está em docs/openapi.yaml`);
-  }
+const faltam = (de: string[], em: string[]) => de.filter((rota) => !em.includes(rota));
+
+test("toda rota do código está no openapi.yaml, com o mesmo método", () => {
+  assert.ok(noCodigo.length >= 10, `só ${noCodigo.length} rotas lidas do código`);
+  assert.deepEqual(faltam(noCodigo, noContrato), [], "rotas do código que faltam em docs/openapi.yaml");
 });
 
-test("todo caminho do openapi.yaml existe no router", () => {
-  const existentes = new Set(declaradas.map(([, c]) => c));
-  const documentados = [...doc.matchAll(/\n  (\/[^\n:]*):\n/g)].map((m) => m[1]);
-  assert.ok(documentados.length >= 8, `só ${documentados.length} caminhos no openapi.yaml`);
-  for (const c of documentados) assert.ok(existentes.has(c), `${c} está no openapi.yaml mas não existe no router`);
+test("toda rota do openapi.yaml está no código, com o mesmo método", () => {
+  assert.ok(noContrato.length >= 10, `só ${noContrato.length} rotas lidas do openapi.yaml`);
+  assert.deepEqual(faltam(noContrato, noCodigo), [], "rotas de docs/openapi.yaml que faltam no código");
 });
 /* fim de openapi.test.ts */

@@ -59,7 +59,7 @@ Escolha **uma** das opções:
 
 1. Entrar na pasta do clone (`cd valoriza`)
 2. `npm ci`
-3. `npm run typecheck && npm test && npm run build` (esperado em 18/11/2026: 17 testes passando)
+3. `npm run typecheck && npm test && npm run build` (esperado: todos passando)
 
 ### Etapa 2 · Subir para o GitHub
 
@@ -92,6 +92,56 @@ Escolha **uma** das opções:
    `curl -s -X POST $URL/tags -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"name":"Inovação"}'` → `201`
 5. Cadastro público com `"admin": true` deve voltar `admin: false`.
 6. `curl $URL/users` sem token → `401`.
+
+### Etapa 4b · Conferir o endereço de quem acessa (duas redes)
+
+O limite de senhas erradas conta por endereço de rede. A API lê esse endereço com `trust proxy = 1` (`src/app.ts`), que só está certo se houver um intermediário entre a pessoa e a API. Só dá para conferir no ar. Faça os três passos em menos de 15 minutos, com um e-mail inventado.
+
+1. **No Wi-Fi**, erre a senha 11 vezes:
+   `for i in $(seq 11); do curl -s -o /dev/null -w "%{http_code} " -X POST $URL/login -H "Content-Type: application/json" -d '{"email":"rede@exemplo.test","password":"senha-errada-1"}'; done; echo`
+   Esperado: dez `401` e um `429`.
+2. **Ainda no Wi-Fi**, tente inventar outro endereço:
+   `curl -s -o /dev/null -w "%{http_code}\n" -X POST $URL/login -H "X-Forwarded-For: 203.0.113.9" -H "Content-Type: application/json" -d '{"email":"rede@exemplo.test","password":"senha-errada-1"}'`
+   Esperado: `429`. Se vier `401`, qualquer pessoa escolhe o próprio endereço e fura o limite.
+3. **Na internet do celular** (Wi-Fi do computador ligado ao roteador do celular), abra um Git Bash, defina `URL` de novo e repita o comando do passo 2 sem o `X-Forwarded-For`.
+   Esperado: `401`. Se vier `429`, a API vê as duas redes como uma só, e uma pessoa pode bloquear o login de todas.
+
+Se o passo 2 ou o 3 der errado, não divulgue o endereço. O número em `trust proxy` precisa ser igual ao de intermediários; mude, publique e repita os três passos.
+
+### Banco antigo com dados a corrigir
+
+Só acontece ao subir a API com um banco criado antes da migration `HardenSchema`. Um banco novo não passa por isto.
+
+A migration confere os dados antes de mudar qualquer tabela. Se achar um caso destes, ela para, e o banco fica como estava:
+
+| A mensagem diz | O que é | O que fazer |
+|---|---|---|
+| e-mails repetidos | o mesmo e-mail, sem contar maiúsculas e espaços nas pontas | Ver qual conta a pessoa usa. Corrigir o e-mail da outra ou apagá-la. Os elogios da conta apagada continuam lá: passe-os para a conta que fica ou apague-os também. |
+| e-mails inválidos | vazio, sem `@` ou sem nada antes ou depois dele | Corrigir o e-mail: com ele assim, a pessoa não entra. |
+| contas sem nome | vazio, ou só com espaços e tabs | Preencher o nome. |
+| contas com nome acima de 120 letras | o limite do app | Encurtar o nome. |
+| contas sem senha | sem senha gravada, a pessoa não entra | Gravar o resumo bcrypt de uma senha provisória e avisar a pessoa, ou apagar a conta. |
+| tags repetidas | a mesma tag, sem contar maiúsculas e espaços nas pontas | Passar os elogios para uma delas e apagar a outra. |
+| tags sem nome | vazio, ou só com espaços e tabs | Preencher o nome, ou apagar se nenhum elogio usa. |
+| tags com nome acima de 50 letras | o limite do app | Encurtar o nome. |
+| elogios inválidos | sem mensagem, para si mesmo, ou com pessoa ou tag que não existe | Corrigir, ou apagar o elogio. |
+| elogios com mais de 500 letras | o limite do app | Encurtar com quem escreveu, ou apagar. |
+| data vazia ou inválida, em contas, tags ou elogios | sem data, sem começar com `AAAA-MM-DD`, ou com mês, dia ou hora fora da faixa, como mês 13, dia 32 ou hora 25 | Gravar a data certa. Se ninguém souber, escolher uma data antiga, para o elogio não aparecer como novo. |
+
+Um dia que falta só naquele mês, como 31/02, passa e fica como está. O app grava a data sozinho, então isso só viria de uma edição à mão, e nada se perde.
+
+A mensagem no log mostra quantos ids achou e até 20 deles por tipo, sem e-mail, nome nem texto de elogio. Ela não junta contas sozinha, porque isso poderia dar a uma pessoa o acesso de outra.
+
+1. Guarde uma cópia do arquivo do banco.
+2. Abra a cópia só para leitura e veja as linhas dos ids citados.
+3. Decida caso a caso pela tabela acima e corrija no banco. Ao apagar uma conta ou uma tag, apague também os elogios ligados a ela: no banco antigo eles ficam, e a migration para neles.
+4. Suba a API de novo. Se ainda houver algum caso, ela para e mostra os que faltam.
+
+**O que a migration muda de propósito**, sem perder dado:
+
+- tira espaços, tabs e quebras de linha das pontas do nome, da tag, do e-mail e da mensagem;
+- põe o e-mail em minúsculas;
+- troca `admin` vazio por 0. Vazio já não dava acesso de admin.
 
 ### Etapa 5 · Fechar
 

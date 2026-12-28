@@ -4,6 +4,7 @@
 import { Router } from "express";
 import { CreateUserController } from "./controllers/CreateUserController";
 import { CreateTagController } from "./controllers/CreateTagController";
+import { limiteDeTentativas } from "./middlewares/limiteDeTentativas";
 import { ensureAdmin } from "./middlewares/ensureAdmin";
 import { AuthenticateUserController } from "./controllers/AuthenticateUserController";
 import { CreateComplimentController } from "./controllers/CreateComplimentController";
@@ -39,8 +40,20 @@ router.post(
 
 router.get("/tags", ensureAuthenticated, listTagsController.handle);
 
-router.post("/users", createUserController.handle);
-router.post("/login", authenticateUserController.handle);
+/* Contas criadas por endereço de rede; senhas erradas por endereço e, mais apertado, por endereço e e-mail */
+const MINUTO = 60_000;
+const errou = (status: number) => status === 401;
+const limiteDeContas = limiteDeTentativas({ max: 60, janelaMs: 60 * MINUTO, chave: (r) => String(r.ip), conta: (s) => s === 201 });
+const limitePorRede = limiteDeTentativas({ max: 50, janelaMs: 15 * MINUTO, chave: (r) => String(r.ip), conta: errou });
+const limitePorConta = limiteDeTentativas({
+  max: 10,
+  janelaMs: 15 * MINUTO,
+  chave: (r) => `${r.ip} ${String(r.body?.email ?? "").trim().toLowerCase().slice(0, 254)}`,
+  conta: errou,
+});
+
+router.post("/users", limiteDeContas, createUserController.handle);
+router.post("/login", limitePorRede, limitePorConta, authenticateUserController.handle);
 router.post(
   "/compliments",
   ensureAuthenticated,
