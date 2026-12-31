@@ -5,10 +5,12 @@ import { criarFila } from "../lib/fila";
 import { TagsRepositories } from "../repositories/TagsRepositories";
 import { AppError } from "../errors/AppError";
 import { publicTag } from "../mappers/toPublic";
+import { semCerquilha } from "../validation/schemas";
 
-/* Mesma chave para "Inovação" e "INOVAÇÃO": o lower() e o NOCASE do SQLite só tratam letras sem acento. */
+/* Mesma chave para "Inovação" e "INOVAÇÃO": o lower() e o NOCASE do SQLite só tratam letras sem acento.
+   Uma tag antiga gravada como "#foco" também conta como "foco". */
 export function chaveDaTag(name: string) {
-  return name.trim().normalize("NFC").toLocaleLowerCase("pt-BR");
+  return semCerquilha(name.trim()).normalize("NFC").toLocaleLowerCase("pt-BR");
 }
 
 /* Conferir e gravar, uma tag por vez: dois cadastros iguais ao mesmo tempo não passam juntos. */

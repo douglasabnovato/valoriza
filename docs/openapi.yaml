@@ -156,7 +156,7 @@ paths:
               type: object
               required: [name]
               properties:
-                name: { type: string, minLength: 1, maxLength: 50 }
+                name: { type: string, minLength: 1, maxLength: 50, description: 'O "#" do começo é retirado: a resposta já traz name_custom com ele' }
       responses:
         "201":
           description: Criada

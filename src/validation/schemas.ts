@@ -11,8 +11,15 @@ const CORPO_INVALIDO = "O corpo da requisição deve ser um objeto JSON.";
 const semControle = (texto: string) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(texto);
 const TEXTO_COM_CONTROLE = "O texto tem caracteres que não são aceitos.";
 
+/* Espaço de largura zero e semelhantes não são controle nem saem no trim: um texto só com eles aparece em branco.
+   Basta um caractere visível, porque alguns emojis usam os invisíveis para juntar as partes */
+const temVisivel = (texto: string) => /[^\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u.test(texto);
+
+/* A API já devolve a tag com "#" na frente: o que vier digitado sai antes de gravar ("C#" continua inteiro) */
+export const semCerquilha = (nome: string) => nome.replace(/^[#\s]+/, "");
+
 export const createUserSchema = z.object({
-  name: z.string("Informe o nome.").trim().min(1, "Informe o nome.").max(120, "Nome com no máximo 120 caracteres.").refine(semControle, TEXTO_COM_CONTROLE),
+  name: z.string("Informe o nome.").trim().min(1, "Informe o nome.").max(120, "Nome com no máximo 120 caracteres.").refine(semControle, TEXTO_COM_CONTROLE).refine(temVisivel, "Informe o nome."),
   email: z.string("Informe um e-mail válido.").trim().toLowerCase().email("Informe um e-mail válido.").max(254, "E-mail com no máximo 254 caracteres."),
   password: z.string("Informe a senha.").min(8, "A senha precisa de pelo menos 8 caracteres.").max(72, "A senha pode ter no máximo 72 caracteres.")
     /* O bcrypt só usa os primeiros 72 bytes, e cada letra com acento ocupa 2 */
@@ -25,13 +32,13 @@ export const loginSchema = z.object({
 }, { error: CORPO_INVALIDO });
 
 export const createTagSchema = z.object({
-  name: z.string("Informe o nome da tag.").trim().min(1, "Informe o nome da tag.").max(50, "Tag com no máximo 50 caracteres.").refine(semControle, TEXTO_COM_CONTROLE),
+  name: z.string("Informe o nome da tag.").trim().overwrite(semCerquilha).min(1, "Informe o nome da tag.").max(50, "Tag com no máximo 50 caracteres.").refine(semControle, TEXTO_COM_CONTROLE).refine(temVisivel, "Informe o nome da tag."),
 }, { error: CORPO_INVALIDO });
 
 export const createComplimentSchema = z.object({
   tag_id: z.string("Informe o tag_id.").uuid("tag_id inválido."),
   user_receiver: z.string("Informe o user_receiver.").uuid("user_receiver inválido."),
-  message: z.string("Escreva a mensagem do elogio.").trim().min(1, "Escreva a mensagem do elogio.").max(500, "Mensagem com no máximo 500 caracteres.").refine(semControle, TEXTO_COM_CONTROLE),
+  message: z.string("Escreva a mensagem do elogio.").trim().min(1, "Escreva a mensagem do elogio.").max(500, "Mensagem com no máximo 500 caracteres.").refine(semControle, TEXTO_COM_CONTROLE).refine(temVisivel, "Escreva a mensagem do elogio."),
 }, { error: CORPO_INVALIDO });
 
 /* Paginação das listagens (RN05): page a partir de 1; limit de 1 a 100, padrão 20. */
