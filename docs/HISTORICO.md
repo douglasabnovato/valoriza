@@ -6,7 +6,7 @@ Trechos que saíram do README em 25/12/2026, sem mudança no texto. O estado atu
 
 Sem link publicado: o endereço antigo estava fora do ar em 31/10/2026, e a decisão de publicar está em [#16](https://github.com/douglasabnovato/valoriza/issues/16).
 
-Critérios do MVP (N1): 8 de 10 aplicáveis atendidos em 09/12/2026, Finalizado: sim. O critério 8 voltou ao denominador como Parcial: numa API sem tela, ele é avaliado por erros legíveis em português, contrato OpenAPI testado e códigos coerentes, e a regra está em decisão no engenharia ([docs/MVP.md](MVP.md)). A `main` exige PR e o job `raiz` do CI verde. Os alertas do Dependabot estão ligados; em 25/12/2026 há 0 abertos (o do `glob`, nº 1, foi retirado pelo GitHub). O critério 9 segue Parcial pelo banco no histórico (#11).
+Critérios do MVP (N1): 9 de 10 aplicáveis atendidos em 31/12/2026, Finalizado: sim. O critério 8 atende pela regra para API sem tela, definida no engenharia (douglasabnovato/engenharia#43) ([docs/MVP.md](MVP.md)). A `main` exige PR e o job `raiz` do CI verde. Os alertas do Dependabot estão ligados; em 25/12/2026 há 0 abertos (o do `glob`, nº 1, foi retirado pelo GitHub). O critério 9 segue Parcial pelo banco no histórico (#11).
 
 **O que foi feito**
 
