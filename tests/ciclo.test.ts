@@ -97,6 +97,7 @@ test("10 senhas erradas para o mesmo e-mail: a 11ª responde 429; outro e-mail s
   assert.deepEqual(status, [...Array(10).fill(401), 429, 429]);
   const bloqueado = await request(app).post("/login").send({ email: "ALVO@ciclo.test", password: SENHA });
   assert.equal(bloqueado.status, 429);
+  assert.equal(bloqueado.body.error, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
   assert.ok(Number(bloqueado.headers["retry-after"]) > 0);
   assert.equal((await request(app).post("/login").send({ email: "rui@ciclo.test", password: SENHA })).status, 200);
 });

@@ -2,13 +2,13 @@
 
 > Criado em 02/11/2026; revisto em 17/11/2026, 11h (limpeza do Histórico: tabelas antigas resumidas em texto, sem mudar nenhuma situação); auditado em 09/12/2026 contra o código e o GitHub (critérios 3, 9, 11 e 12). Meta: N1 (estudo). Testado no Windows, com Node 24, no clone da `feature/2026-11-16`. Não houve teste com pessoas nem em aparelho real.
 
-**Resumo:** 8 de 10 aplicáveis atendidos
+**Resumo:** 9 de 10 aplicáveis atendidos
 
 **Finalizado:** sim
 
-**Nível:** N1 (estudo). **Estado em 16/11/2026 (critério 8 revisto pela decisão do responsável "em valoriza, avaliar a api"; ciclo de 15/11/2026; as decisões D1 a D7 de 10/11/2026 seguem em `engenharia/decisoes/2026-11-10-ciclo-faixa-90.md`):** 8 de 10 critérios aplicáveis atendem (1, 2, 3, 4, 6, 10, 11, 12); 2 parciais: o 9, que depende do responsável pelo banco no histórico (#11), e o 8, cuja régua para API sem interface está em decisão no engenharia (douglasabnovato/engenharia#43, `depende-do-responsavel`); 5 e 7 não se aplicam (N1). Finalizado pela decisão 4 do processo: o que falta depende do responsável e tem issue com `depende-do-responsavel`.
+**Nível:** N1 (estudo). **Estado em 31/12/2026 (as decisões D1 a D7 de 10/11/2026 seguem em `engenharia/decisoes/2026-11-10-ciclo-faixa-90.md`):** 9 de 10 critérios aplicáveis atendem (1, 2, 3, 4, 6, 8, 10, 11, 12); 1 parcial: o 9, que depende do responsável pelo banco no histórico (#11); 5 e 7 não se aplicam (N1). Finalizado pela decisão 4 do processo: o que falta depende do responsável e tem issue com `depende-do-responsavel`.
 
-## 1. Critérios: 8 de 10 aplicáveis atendidos
+## 1. Critérios: 9 de 10 aplicáveis atendidos
 
 | # | Critério | Como verificar | Situação (conferida em 09/12/2026) |
 |---|---|---|---|
@@ -19,7 +19,7 @@
 | 5 | Medição de uso | A métrica principal é coletada | Não se aplica (N1): projeto de estudo sem coleta de uso. |
 | 6 | Falhas tratadas | Erro, vazio e carregamento têm resposta clara | Atende: Coberto pelos testes de API; há `AppError` e validação por schema. |
 | 7 | Desempenho aceitável | LCP de até 2,5 s no celular | Não se aplica (N1): sem publicação; decisão em #16. |
-| 8 | Acessibilidade básica | axe e teclado | Parcial: a régua não tem critério de acessibilidade para API sem interface; avaliado por mensagens de erro legíveis, contrato OpenAPI testado e códigos coerentes; a regra está em decisão no engenharia (douglasabnovato/engenharia#43; acompanhada em #25). `npm test`, 16/11/2026: 17 de 17 passam. O `tests/erros.test.ts` percorre 17 casos de 400, 401, 403, 404, 409 e 422 e mais 404 de rota inexistente, 413 e 500: todos respondem JSON `{ error }` com mensagem em português, sem texto padrão em inglês, e cada status está na operação certa do `docs/openapi.yaml`. O `tests/openapi.test.ts` confere as rotas do contrato nos dois sentidos. Corpo acima de 10 kB passou a responder 413 (antes caía em 500). |
+| 8 | Acessibilidade básica | Clareza dos erros e do contrato (API sem tela) | Atende, pela regra para API sem tela do engenharia (douglasabnovato/engenharia#43). `npm test` no CI da `main`, 31/12/2026, [run 52953954349](https://github.com/douglasabnovato/valoriza/actions/runs/52953954349): 59 de 59 passam. (1) O `tests/erros.test.ts` e o `tests/api.test.ts` conferem os status de erro que a API usa (400, 401, 403, 404, 409, 413, 415, 422, 429 e 500), em JSON `{ error }` e em português; o `tests/ciclo.test.ts` confere também a mensagem do bloqueio por senhas erradas (429), acrescentada nesta versão. (2) O `tests/openapi.test.ts` confere as rotas do contrato nos dois sentidos. (3) Os status testados estão descritos no `docs/openapi.yaml`. A regra mede a clareza para quem usa a API, e não a acessibilidade de uma tela. |
 | 9 | Segurança e conformidade | Riscos decididos | Parcial: o banco antigo saiu do Git em 02/11/2026, mas segue no histórico em 5 versões. Conferência de 10/11/2026 (decisão D4), sem imprimir valores: na versão de 9 usuários, 4 e-mails usam domínios que parecem de teste e 5 usam `gmail.com` sem nada que indique teste no nome do usuário. Não dá para afirmar que são fictícios, então a ADR de risco aceito não foi escrita e a decisão segue com o responsável (#11). As senhas estão com hash bcrypt. Alertas do Dependabot ligados: `gh api "repos/douglasabnovato/valoriza/dependabot/alerts?state=open&per_page=100"`, 16/11/2026 11h57: 0 abertos; `npm ci` e `npm audit --omit=dev`, 16/11/2026 11h57: 0 vulnerabilidades. Com o Express 5 e o Node 22 (#33): `npm audit --omit=dev`, 07/12/2026, 0 vulnerabilidades. O "Parcial" segue pelo banco no histórico (#11) e, entre 07/12 e 25/12/2026, também pelo alerta nº 1 do Dependabot (`glob` 7.2.3, desenvolvimento, médio), que o GitHub retirou. `gh api "repos/douglasabnovato/valoriza/dependabot/alerts?state=open&per_page=100" --jq length`, 25/12/2026: 0 abertos. |
 | 10 | Entrega confiável | CI verde antes de entrar na principal | Atende: `gh api repos/douglasabnovato/valoriza/rules/branches/main`, 10/11/2026: `deletion`, `non_fast_forward`, `pull_request` e `required_status_checks` com o job `raiz` (decisão D3) (#12). |
 | 11 | Testes dos fluxos críticos | Testes automatizados no CI | Atende: `npm run typecheck`, `npm test` (17, incluindo a paginação, a cobertura do OpenAPI nos dois sentidos e o formato dos erros) e `npm run build` no job `raiz` do CI, sem `skip`; 16/11/2026: 17 de 17 passam, 0 `skipped`. Em 09/12/2026, [run 47748641587](https://github.com/douglasabnovato/valoriza/actions/runs/47748641587): 21 passam, 0 falham, 0 `skipped`. |
@@ -35,6 +35,7 @@ Interface web e notificações.
 
 ## 4. Histórico
 
+- 31/12/2026: critério 8 de Parcial para Atende, pela regra para API sem tela (douglasabnovato/engenharia#43). Resumo: 8 → 9 de 10.
 - 25/12/2026, 21h40: README mais curto, com os ciclos antigos em `HISTORICO.md`, só na branch de trabalho. Nenhum critério muda.
 - 25/12/2026: 0 alertas abertos; o nº 1 (`glob`) foi retirado pelo GitHub. O critério 9 segue Parcial só pelo banco no histórico (#11).
 - 09/12/2026: auditoria contra o código e o GitHub, sem mudar a contagem (8 de 10) nem o Finalizado. Critérios 3 e 11 com o [run 47748641587](https://github.com/douglasabnovato/valoriza/actions/runs/47748641587) (21 testes, com a #14 e a #33 na `main` desde 07/12/2026, PR #38); critério 9 com o alerta nº 1 do Dependabot (`glob` 7.2.3, desenvolvimento, médio, GHSA-c6wh-w8c3-cv3g, aberto em 07/12/2026, correção na 14.0.6), sem decisão; o 10 conferido de novo (ruleset com `required_status_checks`). README com o estado de 09/12/2026.
