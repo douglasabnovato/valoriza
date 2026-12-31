@@ -91,6 +91,8 @@ test("só admin cria tag; nome duplicado responde 409", async () => {
   assert.equal(created.body.name_custom, "#Coragem");
   const duplicated = await request(app).post("/tags").set("Authorization", `Bearer ${user.token}`).send({ name: "coragem" });
   assert.equal(duplicated.status, 409);
+  const comCerquilha = await request(app).post("/tags").set("Authorization", `Bearer ${user.token}`).send({ name: "#Coragem" });
+  assert.equal(comCerquilha.status, 409, "#Coragem é a mesma tag que Coragem");
 });
 
 test("elogio completo: regras de negócio e listagens sem dados sensíveis", async () => {
