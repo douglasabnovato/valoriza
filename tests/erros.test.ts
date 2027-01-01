@@ -144,6 +144,20 @@ test("corpo ausente, em text/plain, [] ou com campo do tipo errado responde 400 
   confereErro(await request(app).post("/users").send(longo), 400, "POST /users com e-mail de mais de 254 caracteres");
 });
 
+test("JSON enviado sem o Content-Type certo responde 400 e diz qual cabeçalho falta (#51)", async () => {
+  const dados = { name: "Ana", email: "sem-cabecalho@empresa.test", password: "senha-forte" };
+  for (const [caminho, campo] of [["/users", "Informe o nome."], ["/login", "Informe um e-mail válido."]]) {
+    for (const tipo of ["text/plain", "application/x-www-form-urlencoded"]) {
+      const res = await request(app).post(caminho).set("Content-Type", tipo).send(JSON.stringify(dados));
+      confereErro(res, 400, `POST ${caminho} com ${tipo}`);
+      assert.match(res.body.error, /Content-Type: application\/json/, `POST ${caminho} com ${tipo}`);
+    }
+    const vazio = await request(app).post(caminho).send({});
+    assert.equal(vazio.status, 400);
+    assert.equal(vazio.body.error, campo, `POST ${caminho} com {}`);
+  }
+});
+
 test("cada campo ausente ou do tipo errado, com os outros certos, responde 400 em português (#41)", async () => {
   /* A API devolve só o 1º erro do corpo: com um campo errado por vez, a mensagem de cada um é conferida */
   const { token } = await entrar("Bia", "bia@empresa.test");

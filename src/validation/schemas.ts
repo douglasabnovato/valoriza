@@ -7,6 +7,9 @@ import { AppError } from "../errors/AppError";
 /* Todo campo tem mensagem também para o tipo errado ou a falta dele: sem ela, o zod responde em inglês (#41). */
 const CORPO_INVALIDO = "O corpo da requisição deve ser um objeto JSON.";
 
+/* O Express só lê o corpo com o cabeçalho certo; sem ele, ou sem corpo, a culpa não é de um campo (#51). */
+const CORPO_NAO_LIDO = "Envie os dados em JSON, com o cabeçalho Content-Type: application/json.";
+
 /* Caracteres de controle passam no zod, mas o CHECK do banco os conta como texto vazio e daria 500 (fora \n e \t) */
 const semControle = (texto: string) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(texto);
 const TEXTO_COM_CONTROLE = "O texto tem caracteres que não são aceitos.";
@@ -49,7 +52,8 @@ export const paginationSchema = z.object({
 
 /* Valida o corpo e devolve os dados tipados, ou lança AppError 400 com a primeira mensagem. */
 export function parse<T>(schema: ZodSchema<T>, body: unknown): T {
-  const result = schema.safeParse(body ?? {});
+  if (body === undefined) throw new AppError(CORPO_NAO_LIDO, 400);
+  const result = schema.safeParse(body);
   if (!result.success) {
     throw new AppError(result.error.issues[0]?.message ?? "Dados inválidos.", 400);
   }
