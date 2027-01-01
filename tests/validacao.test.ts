@@ -1,9 +1,9 @@
 /*
- * validacao.test.ts · regras de texto dos schemas, sem abrir o banco: "#" no começo da tag e texto só com invisíveis.
+ * validacao.test.ts · regras de texto dos schemas, sem abrir o banco: "#" no começo da tag, texto só com invisíveis e corpo que não foi lido.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createComplimentSchema, createTagSchema, createUserSchema, parse } from "../src/validation/schemas";
+import { createComplimentSchema, createTagSchema, createUserSchema, loginSchema, parse } from "../src/validation/schemas";
 
 const ID = "8b1d4c37-2a9f-4e60-b3d8-5c7e9f0a1b24";
 const tag = (name: string) => parse(createTagSchema, { name }).name;
@@ -37,5 +37,13 @@ test("emoji, acento e outros alfabetos continuam inteiros", () => {
 test("caractere de controle continua com a mensagem própria", () => {
   assert.throws(() => mensagem("a\u0001"), { message: "O texto tem caracteres que não são aceitos." });
   assert.throws(() => mensagem("\u0001"), { message: "O texto tem caracteres que não são aceitos." });
+});
+
+test("corpo que não foi lido pede o Content-Type; {} continua apontando o campo (#51)", () => {
+  const casos = [[createUserSchema, "Informe o nome."], [loginSchema, "Informe um e-mail válido."], [createTagSchema, "Informe o nome da tag."], [createComplimentSchema, "Informe o tag_id."]] as const;
+  for (const [schema, campo] of casos) {
+    assert.throws(() => parse<unknown>(schema, undefined), { message: "Envie os dados em JSON, com o cabeçalho Content-Type: application/json.", status: 400 }, campo);
+    assert.throws(() => parse<unknown>(schema, {}), { message: campo, status: 400 }, campo);
+  }
 });
 /* fim de validacao.test.ts */

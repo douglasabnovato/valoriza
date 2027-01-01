@@ -72,7 +72,7 @@ components:
       description: Muitas tentativas do mesmo endereço; o cabeçalho Retry-After diz quantos segundos esperar
       content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
     Invalido:
-      description: Dados inválidos (validação com zod)
+      description: Dados inválidos (validação com zod) ou corpo sem o cabeçalho Content-Type application/json
       content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
     SemLogin:
       description: Sem token, token inválido ou expirado
