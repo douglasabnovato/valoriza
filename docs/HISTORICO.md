@@ -6,7 +6,7 @@ Trechos que saíram do README em 25/12/2026, sem mudança no texto. O estado atu
 
 Sem link publicado: o endereço antigo estava fora do ar em 31/10/2026, e a decisão de publicar está em [#16](https://github.com/douglasabnovato/valoriza/issues/16).
 
-Critérios do MVP (N1): 9 de 10 aplicáveis atendidos em 31/12/2026, Finalizado: sim. O critério 8 atende pela regra para API sem tela, definida no engenharia (douglasabnovato/engenharia#43) ([docs/MVP.md](MVP.md)). A `main` exige PR e o job `raiz` do CI verde. Os alertas do Dependabot estão ligados; em 25/12/2026 há 0 abertos (o do `glob`, nº 1, foi retirado pelo GitHub). O critério 9 segue Parcial pelo banco no histórico (#11).
+Critérios do MVP (N1): 9 de 10 aplicáveis atendidos em 31/12/2026, Finalizado: sim. O critério 8 atende pela regra para API sem tela, definida no engenharia (douglasabnovato/engenharia#43) ([docs/MVP.md](MVP.md)). A `main` exige PR e o job `raiz` do CI verde. Os alertas do Dependabot estão ligados; em 31/12/2026, às 21h02, há 0 abertos (o do `glob`, nº 1, foi retirado pelo GitHub em dezembro). O critério 9 segue Parcial pelo banco no histórico (#11).
 
 **O que foi feito**
 
@@ -25,7 +25,7 @@ Critérios do MVP (N1): 9 de 10 aplicáveis atendidos em 31/12/2026, Finalizado:
 - [#11](https://github.com/douglasabnovato/valoriza/issues/11) Decidir o que fazer com o banco de 9 usuários que segue no histórico (responsável).
 - [#37](https://github.com/douglasabnovato/valoriza/issues/37) Índice único por dia no banco para o limite da #14 (responsável: a migração apaga repetidos).
 - [#16](https://github.com/douglasabnovato/valoriza/issues/16) Decidir a publicação da API no Render (responsável).
-- [#22](https://github.com/douglasabnovato/valoriza/issues/22) Alertas do Dependabot: ligados em 16/11/2026 (em 25/12/2026, 0 abertos); a evidência está na issue, e fechá-la é do responsável.
+- [#22](https://github.com/douglasabnovato/valoriza/issues/22) Alertas do Dependabot: ligados em 16/11/2026 (em 31/12/2026, às 21h02, 0 abertos); a evidência está na issue, e fechá-la é do responsável.
 
 **Onde está a documentação**
 
